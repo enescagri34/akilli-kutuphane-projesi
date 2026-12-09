@@ -6,19 +6,8 @@ import CircularProgress from '@mui/material/CircularProgress'
 import LinearProgress from '@mui/material/LinearProgress'
 import { useDesks } from '../api/desks'
 import DeskMap from '../components/DeskMap'
-
-function StatCard({ label, value, color }: { label: string; value: string | number; color?: string }) {
-  return (
-    <Paper sx={{ p: 2.5 }}>
-      <Typography variant="body2" color="text.secondary">
-        {label}
-      </Typography>
-      <Typography variant="h4" sx={{ fontWeight: 700, color }}>
-        {value}
-      </Typography>
-    </Paper>
-  )
-}
+import StatCard from '../components/StatCard'
+import RecommendedDesks from '../components/RecommendedDesks'
 
 export default function StudentPage() {
   const { data: desks, isLoading, isError } = useDesks()
@@ -50,6 +39,13 @@ export default function StudentPage() {
         <StatCard label="Boş masa" value={empty} color="success.main" />
         <StatCard label="Dolu masa" value={occupied} color="error.main" />
         <StatCard label="Doluluk" value={`%${rate}`} />
+      </Box>
+
+      <Typography variant="h6" sx={{ mb: 2 }}>
+        Senin için önerilen masalar
+      </Typography>
+      <Box sx={{ mb: 4 }}>
+        <RecommendedDesks desks={desks} />
       </Box>
 
       <Paper sx={{ p: 3 }}>
