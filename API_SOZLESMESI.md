@@ -29,6 +29,12 @@ Frontend bu adreslere istek atar. Backend varsayılan olarak **http://localhost:
 
 `light_raw`: LDR'nin ham ADC değeri (0–4095), lux değil.
 
+Backend notları:
+- Başarılı istek `204` döner. Hatalı/aralık dışı veri `400`, olmayan masa `404`.
+- `desk_id` ve `presence` zorunlu; `temperature`, `humidity`, `light_raw` sensör okunamadıysa gönderilmeyebilir.
+- Backend'de `DEVICE_API_KEY` ayarlanırsa istekte `X-Device-Key` başlığı gerekir (varsayılan: kapalı).
+- Masadan 2 dakika veri gelmezse varlık "yok" kabul edilir (masa grace → empty olur).
+
 ---
 
 ## 2. Tüm masalar
@@ -65,6 +71,9 @@ Frontend bu adreslere istek atar. Backend varsayılan olarak **http://localhost:
 
 Not: Gerçek masa sayısı az olacağı için backend 30 masaya tamamlayacak şekilde sanal masa üretebilir;
 frontend için gerçek ve sanal masa arasında fark yoktur.
+
+Not: Bir masadan henüz hiç ölçüm gelmediyse (ör. ESP32 bağlanmadan önce masa 1) `temperature`,
+`humidity`, `light_raw` ve `last_seen` alanları `null` olur. Frontend bu durumda "—" gibi bir değer göstermeli.
 
 ---
 
