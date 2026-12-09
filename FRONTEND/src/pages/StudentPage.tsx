@@ -5,6 +5,7 @@ import Alert from '@mui/material/Alert'
 import CircularProgress from '@mui/material/CircularProgress'
 import LinearProgress from '@mui/material/LinearProgress'
 import { useDesks } from '../api/desks'
+import DeskMap from '../components/DeskMap'
 
 function StatCard({ label, value, color }: { label: string; value: string | number; color?: string }) {
   return (
@@ -77,6 +78,11 @@ export default function StudentPage() {
           )
         })}
       </Paper>
+
+      <Typography variant="h6" sx={{ mt: 4, mb: 2 }}>
+        Kütüphane haritası
+      </Typography>
+      <DeskMap desks={desks} />
     </>
   )
 }
