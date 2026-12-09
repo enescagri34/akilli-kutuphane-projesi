@@ -1,3 +1,4 @@
+import { Link } from 'react-router'
 import Box from '@mui/material/Box'
 import Paper from '@mui/material/Paper'
 import Tooltip from '@mui/material/Tooltip'
@@ -23,10 +24,13 @@ function DeskTile({ desk }: { desk: Desk }) {
           <Typography variant="body2">Sıcaklık: {desk.temperature} °C</Typography>
           <Typography variant="body2">Nem: %{desk.humidity}</Typography>
           <Typography variant="body2">Işık (ham): {desk.light_raw}</Typography>
+          <Typography variant="caption">Detay için tıkla</Typography>
         </Box>
       }
     >
       <Box
+        component={Link}
+        to={`/masa/${desk.id}`}
         sx={{
           bgcolor: info.bg,
           color: info.text,
@@ -37,7 +41,8 @@ function DeskTile({ desk }: { desk: Desk }) {
           justifyContent: 'center',
           fontWeight: 700,
           fontSize: 14,
-          cursor: 'default',
+          textDecoration: 'none',
+          cursor: 'pointer',
           transition: 'background-color 0.4s, transform 0.15s',
           '&:hover': { transform: 'scale(1.08)' },
         }}

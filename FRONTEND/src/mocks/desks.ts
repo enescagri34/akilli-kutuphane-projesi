@@ -58,3 +58,9 @@ export function getMockDesks(): Desk[] {
   })
   return desks
 }
+
+// Tek bir masayı simülasyonu ilerletmeden bulur
+export function findMockDesk(id: number): Desk | undefined {
+  if (!desks) desks = createDesks()
+  return desks.find((d) => d.id === id)
+}

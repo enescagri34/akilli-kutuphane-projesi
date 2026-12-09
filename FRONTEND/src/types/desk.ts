@@ -13,3 +13,12 @@ export interface Desk {
   light_raw: number     // LDR ham ADC değeri (0–4095)
   last_seen: string     // son veri zamanı (ISO tarih)
 }
+
+// Bir masadaki çalışma oturumu (GET /api/desks/:id/sessions)
+export interface StudySession {
+  id: number
+  desk_id: number
+  started_at: string
+  ended_at: string | null // null: oturum hâlâ devam ediyor
+  duration_minutes: number
+}
