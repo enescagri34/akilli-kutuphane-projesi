@@ -154,7 +154,7 @@ Masa yoksa `404`.
 
 ## Frontend'de gerçek API'ye geçiş
 
-Backend hazır olduğunda frontend'de şu iki dosyada `USE_MOCK = true` satırı `false` yapılır:
-
-- `FRONTEND/src/api/desks.ts`
-- `FRONTEND/src/api/analytics.ts`
+Frontend varsayılan olarak **gerçek Go API** ile çalışır.
+Sadece sahte verili demo için `FRONTEND/.env.local` içine
+`VITE_USE_MOCK=true` yazın ve Vite'ı yeniden başlatın.
+Bu ayar `FRONTEND/src/api/config.ts` dosyasında merkezî olarak okunur.

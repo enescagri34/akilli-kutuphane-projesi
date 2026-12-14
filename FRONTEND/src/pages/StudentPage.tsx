@@ -18,7 +18,7 @@ export default function StudentPage() {
   const total = desks.length
   const occupied = desks.filter((d) => d.status !== 'empty').length
   const empty = total - occupied
-  const rate = Math.round((occupied / total) * 100)
+  const rate = total === 0 ? 0 : Math.round((occupied / total) * 100)
   const zones = [...new Set(desks.map((d) => d.zone))]
 
   return (

@@ -50,9 +50,9 @@ export function getMockDesks(): Desk[] {
       ...desk,
       status,
       presence: status === 'occupied',
-      temperature: round1(desk.temperature + rand(-0.2, 0.2)),
-      humidity: Math.round(desk.humidity + rand(-1, 1)),
-      light_raw: Math.round(desk.light_raw + rand(-50, 50)),
+      temperature: round1((desk.temperature ?? 23) + rand(-0.2, 0.2)),
+      humidity: Math.round((desk.humidity ?? 48) + rand(-1, 1)),
+      light_raw: Math.round((desk.light_raw ?? 2000) + rand(-50, 50)),
       last_seen: new Date().toISOString(),
     }
   })

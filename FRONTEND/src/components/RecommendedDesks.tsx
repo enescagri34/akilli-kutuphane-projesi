@@ -13,7 +13,7 @@ export default function RecommendedDesks({ desks }: { desks: Desk[] }) {
   const top = rankDesks(desks).slice(0, 3)
 
   if (top.length === 0) {
-    return <Alert severity="info">Şu anda boş masa yok. Birkaç dakika sonra tekrar bakabilirsin.</Alert>
+    return <Alert severity="info">Ölçümü tamamlanmış boş masa henüz yok. Boş masaları haritadan inceleyebilirsin.</Alert>
   }
 
   return (

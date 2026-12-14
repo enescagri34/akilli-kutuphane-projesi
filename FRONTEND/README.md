@@ -1,32 +1,43 @@
-# React + TypeScript + Vite
+# SmartLibrary Frontend
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+React + TypeScript + Vite + Material UI. Öğrenci masa haritası, masa detay sayfası
+ve yönetici analitik paneli içerir.
 
-Currently, two official plugins are available:
+## Çalıştırma (Windows PowerShell)
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
-
-## React Compiler
-
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
-
-## Expanding the Oxlint configuration
-
-If you are developing a production application, we recommend enabling type-aware lint rules by installing `tsrs` and editing `.oxlintrc.json`:
-
-```json
-{
-  "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["react", "typescript", "oxc"],
-  "options": {
-    "typeAware": true
-  },
-  "rules": {
-    "react/rules-of-hooks": "error",
-    "react/only-export-components": ["warn", { "allowConstantExport": true }]
-  }
-}
+```powershell
+cd FRONTEND
+npm ci
+npm run dev
 ```
 
-See the [Oxlint rules documentation](https://oxc.rs/docs/guide/usage/linter/rules) for the full list of rules and categories.
+Vite uygulamasını terminalde görünen yerel adresten açın.
+`/api` istekleri `vite.config.ts` tarafından **http://localhost:8080**
+adresindeki Go backend'e yönlendirilir.
+
+**Varsayılan: gerçek backend.** Önce `BACKEND/README.md` içindeki
+PostgreSQL + API sunucusunu çalıştırın. Masa 1 henüz ESP32'den ölçüm
+almadıysa sensör alanları ve son ölçüm zamanı `—` olarak görünür;
+ölçüm gelmemiş masalar çalışma puanına göre önerilmez.
+
+Backend olmadan yalnızca ekranları görmek için `FRONTEND/.env.local`
+oluşturun:
+
+```dotenv
+VITE_USE_MOCK=true
+```
+
+Bu ayar değiştiğinde Vite geliştirme sunucusunu yeniden başlatın.
+`VITE_USE_MOCK=false` veya değişkenin hiç tanımlanmaması gerçek API'yi
+kullanır. Mock modu gerçek sensör verisi değildir.
+
+```powershell
+npm run build
+npm run lint
+```
+
+## Henüz tamamlanmayan modüller
+
+NFC etiketinden başlatılan kullanıcı doğrulamalı check-in/check-out ve
+30 dakikalık ayrılma uyarıları **henüz uygulanmadı**. Gösterilen çalışma
+oturumları şu anda sensör varlığına bağlı backend oturumlarıdır.

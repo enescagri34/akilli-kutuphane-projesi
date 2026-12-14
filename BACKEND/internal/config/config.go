@@ -30,7 +30,7 @@ func Load() (Config, error) {
 	var err error
 
 	c.Port = getenv("PORT", "8080")
-	c.DatabaseURL = getenv("DATABASE_URL", "postgres://smartlibrary:smartlibrary@localhost:5432/smartlibrary?sslmode=disable")
+	c.DatabaseURL = getenv("DATABASE_URL", "postgres://smartlibrary:smartlibrary@localhost:5433/smartlibrary?sslmode=disable")
 	c.DeviceAPIKey = os.Getenv("DEVICE_API_KEY")
 
 	if c.Location, err = time.LoadLocation(getenv("TZ_NAME", "Europe/Istanbul")); err != nil {

@@ -8,10 +8,10 @@ export interface Desk {
   desk_number: string   // örn: A-3
   status: DeskStatus
   presence: boolean     // sensör şu an insan algılıyor mu
-  temperature: number   // °C
-  humidity: number      // %
-  light_raw: number     // LDR ham ADC değeri (0–4095)
-  last_seen: string     // son veri zamanı (ISO tarih)
+  temperature: number | null  // °C; ilk okuma yoksa null
+  humidity: number | null     // %
+  light_raw: number | null    // LDR ham ADC (0–4095)
+  last_seen: string | null    // henüz veri yoksa null
 }
 
 // Bir masadaki çalışma oturumu (GET /api/desks/:id/sessions)

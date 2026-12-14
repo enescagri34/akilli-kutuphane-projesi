@@ -4,14 +4,41 @@ Go + Gin + PostgreSQL. Uç noktalar kök dizindeki [API_SOZLESMESI.md](../API_SO
 
 ## Hızlı başlangıç
 
-Gerekenler: Go 1.25+, Docker.
+Gerekenler: Go 1.25.6+, Docker Desktop. PostgreSQL Docker içinde **5432**,
+bilgisayarda ise varsayılan olarak **5433** portuna bağlanır. Bu, Windows'ta daha
+önceden kurulu PostgreSQL'in 5432 portuyla çakışmayı önler.
+
+**Windows / PowerShell:**
+
+```powershell
+cd BACKEND
+docker compose up -d db
+docker compose ps
+go run ./cmd/server
+```
+
+**Linux/macOS veya make kurulu ortamlar:**
 
 ```bash
 cd BACKEND
-cp .env.example .env   # isteğe bağlı, varsayılanlar zaten çalışır
-make db                # PostgreSQL'i Docker'da başlatır
-make run               # http://localhost:8080
+make db
+make run
 ```
+
+Sunucu açılınca http://localhost:8080/healthz adresi
+`{"status":"ok"}` döndürür. İlk açılışta tablolar ve 30 masa
+(A-1…C-10) oluşturulur.
+
+> `.env.example` örnektir. `go run` komutu `.env` dosyasını **kendiliğinden
+> okumaz**; ortam değişkenlerini PowerShell'de `$env:DEGISKEN="deger"`
+> şeklinde tanımlayabilirsiniz. `make run` ise Makefile aracılığıyla `.env`
+> değişkenlerini yükler.
+>
+> `FATAL: role "smartlibrary" does not exist` hatası alırsanız, büyük
+> olasılıkla 5432'de çalışan başka bir PostgreSQL'e bağlanıyorsunuz.
+> `docker compose ps` ile yeni veritabanını kontrol edin; `DATABASE_URL`
+> içinde `localhost:5433` kullandığınızdan emin olun.
+> **Mevcut veritabanlarınızı silmek için `docker compose down -v` kullanmayın.**
 
 İlk açılışta tablolar ve 30 masa (A-1…C-10) otomatik oluşturulur. Frontend'i gerçek veriye geçirmek için
 `FRONTEND/src/api/desks.ts` ve `FRONTEND/src/api/analytics.ts` içindeki `USE_MOCK` değeri `false` yapılır;
@@ -60,6 +87,10 @@ curl -X POST http://<bilgisayar-ip>:8080/api/desks/telemetry \
 - Yalnızca gerçek masa (masa 1) HTTP ile veri alır; sanal masalara gönderim `409` döner.
 - `.env` içinde `DEVICE_API_KEY` ayarlanırsa her istekte `X-Device-Key: <anahtar>` başlığı gerekir.
 - Önerilen gönderim aralığı 2–10 sn (2 dk'dan seyrek olmamalı).
+- ESP32'deki tam örnek: `../FIRMWARE/smartlibrary_desk_01/`. Cihazın
+  Wi-Fi şifresini ve bilgisayar IP adresini `secrets.h` dosyasında saklayın.
+- HTTP yalnızca güvenilir yerel ağ içindir. Başka ağlara açmadan önce TLS ve
+  cihaz anahtarını etkinleştirin.
 
 ## Sanal masalar (simülatör)
 
@@ -96,7 +127,9 @@ internal/simulator/      sanal masa verisi
 internal/api/            HTTP handler'ları
 ```
 
-## Sonraki aşama
+## Henüz tamamlanmayan işlevler
 
-NFC check-in/check-out, öğrenci hesabı, 30 dk ayrılma uyarıları frontend'de ilgili ekranlar
-hazır olunca eklenecek.
+NFC check-in/check-out, öğrenci hesapları ve kullanıcıya bağlı 30 dk ayrılma
+uyarısı **henüz uygulanmadı**. Mevcut sensör kaynaklı otomatik oturumlar,
+kimlik doğrulanmış öğrenci oturumları değildir. Bu ayrım sistem mimarisinde
+korunmalıdır.

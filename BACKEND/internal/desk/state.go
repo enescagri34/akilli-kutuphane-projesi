@@ -60,6 +60,12 @@ func ApplyReading(s State, presence bool, now time.Time, r Rules) State {
 // Uzun bir kesintiden sonra (ör. sunucu kapalıyken) birden fazla geçiş gerekebilir,
 // bu yüzden durum değişmeyene kadar tekrarlanır.
 func Evaluate(s State, now time.Time, r Rules) (State, []Event) {
+	// Cihaz StaleAfter boyunca veri göndermediyse eski "insan var"
+	// bilgisini tutmayalım. last_seen korunur; son veri zamanı anlamını taşır.
+	if s.isStale(now, r.StaleAfter) {
+		s.Presence = false
+		s.PresenceSince = nil
+	}
 	var events []Event
 	for range 3 {
 		next, ev, changed := step(s, now, r)
@@ -114,6 +120,19 @@ func step(s State, now time.Time, r Rules) (State, *Event, bool) {
 		}
 	}
 	return s, nil, false
+}
+
+// ApplyTelemetry, uzun bağlantı kesintisinden sonra yeni veriyi eski oturuma
+// eklememek için önce zaman aşımını değerlendirir, sonra yeni okumayı uygular.
+func ApplyTelemetry(s State, presence bool, now time.Time, r Rules) (State, []Event) {
+	var events []Event
+	if s.isStale(now, r.StaleAfter) {
+		s, events = Evaluate(s, now, r)
+	}
+	s = ApplyReading(s, presence, now, r)
+	var newEvents []Event
+	s, newEvents = Evaluate(s, now, r)
+	return s, append(events, newEvents...)
 }
 
 // isStale son ölçüm staleAfter'dan eskiyse (veya hiç ölçüm yoksa) true döner.

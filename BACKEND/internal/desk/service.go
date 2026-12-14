@@ -90,8 +90,7 @@ func (s *Service) Ingest(ctx context.Context, r Reading, simulated bool) error {
 			return err
 		}
 
-		st = ApplyReading(st, r.Presence, now, s.rules)
-		st, events := Evaluate(st, now, s.rules)
+		st, events := ApplyTelemetry(st, r.Presence, now, s.rules)
 		return saveState(ctx, tx, r.DeskID, isSim, st, events)
 	})
 }
@@ -115,7 +114,8 @@ func (s *Service) Tick(ctx context.Context) error {
 				return err
 			}
 			next, events := Evaluate(st, s.now(), s.rules)
-			if next.Status == st.Status && len(events) == 0 {
+			// Durum aynı kalsa bile stale verinin presence=true kalmasını engelle.
+			if next.Status == st.Status && next.Presence == st.Presence && len(events) == 0 {
 				return nil
 			}
 			return saveState(ctx, tx, id, isSim, next, events)
