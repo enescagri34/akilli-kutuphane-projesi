@@ -12,6 +12,7 @@ tarayıcı uçtan uca testi yapılmadan "tamamlandı" denmemelidir.
 |---|---|---|
 | PostgreSQL | Windows'taki mevcut 5432 PostgreSQL servisiyle çakışma | Docker host portu 5433; varsayılan bağlantı adresleri güncellendi. |
 | Sensör zaman aşımı | 2 dk veri gelmeyince `presence=true` API'de kalabilir | Stale varlık temizlenir; ilgili birim testleri eklendi. |
+| Uzun ağ kesintisi | Yeni `presence=true` gelmesi eski sensör oturumunu sonsuza dek sürdürüyordu | Eski zaman aşımı önce kapatılıp yeni varlık için ayrı 30 saniyelik onay başlatılır. |
 | React API | İki uçta `USE_MOCK=true` | Varsayılan canlı API; `VITE_USE_MOCK=true` ile ayrı demo modu. |
 | İlk açılış | `null` sensörler ve `last_seen` UI'da bozuk gösterim ve puanlama doğurabilir | Nullable tipler, `—` görünümü ve ölçümsüz masaların önerilmemesi. |
 | ESP32 | Repo içinde birleşik canlı veri gönderen firmware yoktu | Test edilmiş pin düzenini temel alan Wi-Fi + HTTP telemetri örneği. |

@@ -122,6 +122,19 @@ func step(s State, now time.Time, r Rules) (State, *Event, bool) {
 	return s, nil, false
 }
 
+// ApplyTelemetry, uzun bağlantı kesintisinden sonra yeni veriyi eski oturuma
+// eklememek için önce zaman aşımını değerlendirir, sonra yeni okumayı uygular.
+func ApplyTelemetry(s State, presence bool, now time.Time, r Rules) (State, []Event) {
+	var events []Event
+	if s.isStale(now, r.StaleAfter) {
+		s, events = Evaluate(s, now, r)
+	}
+	s = ApplyReading(s, presence, now, r)
+	var newEvents []Event
+	s, newEvents = Evaluate(s, now, r)
+	return s, append(events, newEvents...)
+}
+
 // isStale son ölçüm staleAfter'dan eskiyse (veya hiç ölçüm yoksa) true döner.
 func (s State) isStale(now time.Time, staleAfter time.Duration) bool {
 	return s.LastSeen == nil || now.Sub(*s.LastSeen) > staleAfter
