@@ -1,10 +1,18 @@
 import type { Desk } from '../types/desk'
 
 // Değer ideal aralıktaysa 100, uzaklaştıkça düşen puan
-function rangeScore(value: number, idealMin: number, idealMax: number, tolerance: number) {
+function rangeScore(value: number | null, idealMin: number, idealMax: number, tolerance: number) {
+  if (value === null || !Number.isFinite(value)) return 0
   if (value >= idealMin && value <= idealMax) return 100
   const diff = value < idealMin ? idealMin - value : value - idealMax
   return Math.max(0, Math.round(100 - (diff / tolerance) * 100))
+}
+
+// Ölçülmemiş bir masaya yapay olarak 0/100 puan vermeyelim.
+export function hasMeasurements(desk: Desk): boolean {
+  return [desk.temperature, desk.humidity, desk.light_raw].every(
+    (value) => value !== null && Number.isFinite(value),
+  )
 }
 
 export function getScoreParts(desk: Desk) {

@@ -1,9 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import type { AdminAnalytics } from '../types/analytics'
 import { getMockAnalytics } from '../mocks/analytics'
-
-// Backend hazır olunca bunu false yapacağız
-const USE_MOCK = true
+import { USE_MOCK } from './config'
 
 export function useAdminAnalytics() {
   return useQuery({

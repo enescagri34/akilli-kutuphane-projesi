@@ -2,9 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import type { Desk, StudySession } from '../types/desk'
 import { getMockDesks, findMockDesk } from '../mocks/desks'
 import { getMockSessions } from '../mocks/sessions'
-
-// Backend hazır olunca bunu false yapacağız
-const USE_MOCK = true
+import { USE_MOCK } from './config'
 
 async function getJson<T>(url: string): Promise<T> {
   const res = await fetch(url)

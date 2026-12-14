@@ -18,7 +18,7 @@ import ThermostatIcon from '@mui/icons-material/Thermostat'
 import WaterDropIcon from '@mui/icons-material/WaterDrop'
 import LightModeIcon from '@mui/icons-material/LightMode'
 import { useDesk, useDeskSessions } from '../api/desks'
-import { getScoreParts, getStudyScore } from '../utils/score'
+import { getScoreParts, getStudyScore, hasMeasurements } from '../utils/score'
 
 const STATUS_CHIP = {
   empty: { label: 'Boş', color: 'success' },
@@ -26,8 +26,10 @@ const STATUS_CHIP = {
   grace: { label: 'Kısa süreli ayrıldı', color: 'warning' },
 } as const
 
-const formatTime = (iso: string) =>
-  new Date(iso).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' })
+const formatTime = (iso: string | null) =>
+  iso ? new Date(iso).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' }) : '—'
+
+const displayValue = (value: number | null) => (value === null ? '—' : String(value))
 
 function formatDuration(minutes: number) {
   const h = Math.floor(minutes / 60)
@@ -37,7 +39,7 @@ function formatDuration(minutes: number) {
 
 const scoreColor = (score: number) => (score >= 75 ? 'success' : score >= 50 ? 'warning' : 'error')
 
-function SensorCard({ icon, label, value, score }: { icon: ReactNode; label: string; value: string; score: number }) {
+function SensorCard({ icon, label, value, score }: { icon: ReactNode; label: string; value: string; score: number | null }) {
   return (
     <Paper sx={{ p: 2.5 }}>
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, color: 'text.secondary', mb: 1 }}>
@@ -47,9 +49,9 @@ function SensorCard({ icon, label, value, score }: { icon: ReactNode; label: str
       <Typography variant="h5" sx={{ fontWeight: 700, mb: 1 }}>
         {value}
       </Typography>
-      <LinearProgress variant="determinate" value={score} color={scoreColor(score)} sx={{ height: 6, borderRadius: 3 }} />
+      <LinearProgress variant="determinate" value={score ?? 0} color={score === null ? 'inherit' : scoreColor(score)} sx={{ height: 6, borderRadius: 3 }} />
       <Typography variant="caption" color="text.secondary">
-        Uygunluk: {score}/100
+        Uygunluk: {score === null ? 'Ölçüm bekleniyor' : `${score}/100`}
       </Typography>
     </Paper>
   )
@@ -80,7 +82,7 @@ export default function DeskDetailPage() {
 
   const chip = STATUS_CHIP[desk.status]
   const parts = getScoreParts(desk)
-  const score = getStudyScore(desk)
+  const score = hasMeasurements(desk) ? getStudyScore(desk) : null
   const totalMinutes = sessions.reduce((sum, s) => sum + s.duration_minutes, 0)
 
   return (
@@ -107,16 +109,16 @@ export default function DeskDetailPage() {
           <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
             Çalışma Puanı
           </Typography>
-          <Typography variant="h3" sx={{ fontWeight: 700, color: `${scoreColor(score)}.main` }}>
-            {score}
+          <Typography variant="h3" sx={{ fontWeight: 700, color: score === null ? 'text.secondary' : `${scoreColor(score)}.main` }}>
+            {score ?? '—'}
             <Typography component="span" variant="h6" color="text.secondary">
               /100
             </Typography>
           </Typography>
         </Paper>
-        <SensorCard icon={<ThermostatIcon />} label="Sıcaklık" value={`${desk.temperature} °C`} score={parts.temperature} />
-        <SensorCard icon={<WaterDropIcon />} label="Nem" value={`%${desk.humidity}`} score={parts.humidity} />
-        <SensorCard icon={<LightModeIcon />} label="Işık (ham değer)" value={`${desk.light_raw}`} score={parts.light} />
+        <SensorCard icon={<ThermostatIcon />} label="Sıcaklık" value={desk.temperature === null ? '—' : `${desk.temperature} °C`} score={desk.temperature === null ? null : parts.temperature} />
+        <SensorCard icon={<WaterDropIcon />} label="Nem" value={desk.humidity === null ? '—' : `%${desk.humidity}`} score={desk.humidity === null ? null : parts.humidity} />
+        <SensorCard icon={<LightModeIcon />} label="Işık (ham değer)" value={displayValue(desk.light_raw)} score={desk.light_raw === null ? null : parts.light} />
       </Box>
 
       <Paper sx={{ p: 3 }}>

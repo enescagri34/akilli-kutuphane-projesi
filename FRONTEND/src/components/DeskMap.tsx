@@ -11,6 +11,8 @@ const STATUS_INFO: Record<DeskStatus, { label: string; bg: string; text: string 
   grace: { label: 'Kısa süreli ayrıldı', bg: 'warning.main', text: 'rgba(0,0,0,0.87)' },
 }
 
+const displayValue = (value: number | null) => (value === null ? '—' : String(value))
+
 function DeskTile({ desk }: { desk: Desk }) {
   const info = STATUS_INFO[desk.status]
   return (
@@ -21,9 +23,9 @@ function DeskTile({ desk }: { desk: Desk }) {
           <Typography variant="subtitle2">
             Masa {desk.desk_number} · {info.label}
           </Typography>
-          <Typography variant="body2">Sıcaklık: {desk.temperature} °C</Typography>
-          <Typography variant="body2">Nem: %{desk.humidity}</Typography>
-          <Typography variant="body2">Işık (ham): {desk.light_raw}</Typography>
+          <Typography variant="body2">Sıcaklık: {desk.temperature === null ? '—' : `${desk.temperature} °C`}</Typography>
+          <Typography variant="body2">Nem: {desk.humidity === null ? '—' : `%${desk.humidity}`}</Typography>
+          <Typography variant="body2">Işık (ham): {displayValue(desk.light_raw)}</Typography>
           <Typography variant="caption">Detay için tıkla</Typography>
         </Box>
       }

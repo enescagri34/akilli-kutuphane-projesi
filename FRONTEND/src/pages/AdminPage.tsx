@@ -44,8 +44,8 @@ export default function AdminPage() {
         <StatCard label="Bugünkü toplam kullanım" value={`${summary.total_usage_hours} saat`} />
         <StatCard label="En yoğun saat" value={summary.peak_hour} />
         <StatCard label="Ortalama oturum" value={formatDuration(summary.avg_session_minutes)} />
-        <StatCard label="En yoğun bölge" value={`${summary.busiest_zone} Bölgesi`} color="error.main" />
-        <StatCard label="En az kullanılan bölge" value={`${summary.least_busy_zone} Bölgesi`} color="success.main" />
+        <StatCard label="En yoğun bölge" value={summary.busiest_zone === '—' ? '—' : `${summary.busiest_zone} Bölgesi`} color="error.main" />
+        <StatCard label="En az kullanılan bölge" value={summary.least_busy_zone === '—' ? '—' : `${summary.least_busy_zone} Bölgesi`} color="success.main" />
       </Box>
 
       <Paper sx={{ p: 3, mb: 3 }}>

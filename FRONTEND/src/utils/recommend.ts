@@ -1,5 +1,5 @@
 import type { Desk } from '../types/desk'
-import { getStudyScore } from './score'
+import { getStudyScore, hasMeasurements } from './score'
 
 export interface RankedDesk {
   desk: Desk
@@ -17,7 +17,7 @@ export function rankDesks(desks: Desk[]): RankedDesk[] {
   }
 
   return desks
-    .filter((d) => d.status === 'empty')
+    .filter((d) => d.status === 'empty' && hasMeasurements(d))
     .map((desk) => {
       const score = getStudyScore(desk)
       const rate = zoneRate(desk.zone)
