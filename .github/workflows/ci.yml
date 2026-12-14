@@ -1,0 +1,55 @@
+name: SmartLibrary CI
+
+on:
+  push:
+    branches: [main, 'fix/**', 'feature/**']
+  pull_request:
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: smartlibrary
+          POSTGRES_PASSWORD: smartlibrary
+          POSTGRES_DB: smartlibrary
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U smartlibrary"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    defaults:
+      run:
+        working-directory: BACKEND
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: BACKEND/go.mod
+          cache-dependency-path: BACKEND/go.sum
+      - name: Test Go and PostgreSQL integration
+        env:
+          TEST_DATABASE_URL: postgres://smartlibrary:smartlibrary@localhost:5432/smartlibrary?sslmode=disable
+        run: go test -count=1 ./...
+      - name: Compile backend
+        run: go build ./cmd/server
+
+  frontend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: FRONTEND
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: FRONTEND/.nvmrc
+          cache: npm
+          cache-dependency-path: FRONTEND/package-lock.json
+      - run: npm ci
+      - run: npm run build
+      - run: npm run lint
