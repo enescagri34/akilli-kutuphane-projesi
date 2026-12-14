@@ -1,7 +1,7 @@
 -include .env
 export
 
-DATABASE_URL ?= postgres://smartlibrary:smartlibrary@localhost:5432/smartlibrary?sslmode=disable
+DATABASE_URL ?= postgres://smartlibrary:smartlibrary@localhost:5433/smartlibrary?sslmode=disable
 
 .PHONY: db db-down db-reset run build test test-db
 

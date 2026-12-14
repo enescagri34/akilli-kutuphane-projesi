@@ -115,7 +115,8 @@ func (s *Service) Tick(ctx context.Context) error {
 				return err
 			}
 			next, events := Evaluate(st, s.now(), s.rules)
-			if next.Status == st.Status && len(events) == 0 {
+			// Durum aynı kalsa bile stale verinin presence=true kalmasını engelle.
+			if next.Status == st.Status && next.Presence == st.Presence && len(events) == 0 {
 				return nil
 			}
 			return saveState(ctx, tx, id, isSim, next, events)

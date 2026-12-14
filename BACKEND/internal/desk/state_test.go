@@ -124,3 +124,21 @@ func TestPresenceAfterOutageRestartsConfirm(t *testing.T) {
 func TestNoReadingsStaysEmpty(t *testing.T) {
 	newSim(t).tick(time.Hour).want(StatusEmpty).wantEvents()
 }
+
+func TestStaleClearsPresenceEvenBeforeOccupied(t *testing.T) {
+	s := newSim(t).read(0, true).want(StatusEmpty)
+	s.tick(2*time.Minute + time.Second).want(StatusEmpty)
+	if s.st.Presence || s.st.PresenceSince != nil {
+		t.Fatalf("eski varlık bilgisi temizlenmedi: %+v", s.st)
+	}
+	s.wantEvents()
+}
+
+func TestStaleClearsPresenceForOccupiedDesk(t *testing.T) {
+	s := newSim(t).read(0, true).read(30*time.Second, true).want(StatusOccupied)
+	s.tick(3 * time.Minute).want(StatusGrace)
+	if s.st.Presence || s.st.PresenceSince != nil {
+		t.Fatalf("stale dolu masada varlık temizlenmedi: %+v", s.st)
+	}
+	s.wantEvents(Event{SessionStarted, at(0)})
+}

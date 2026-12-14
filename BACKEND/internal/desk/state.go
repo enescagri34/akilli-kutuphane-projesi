@@ -60,6 +60,12 @@ func ApplyReading(s State, presence bool, now time.Time, r Rules) State {
 // Uzun bir kesintiden sonra (ör. sunucu kapalıyken) birden fazla geçiş gerekebilir,
 // bu yüzden durum değişmeyene kadar tekrarlanır.
 func Evaluate(s State, now time.Time, r Rules) (State, []Event) {
+	// Cihaz StaleAfter boyunca veri göndermediyse eski "insan var"
+	// bilgisini tutmayalım. last_seen korunur; son veri zamanı anlamını taşır.
+	if s.isStale(now, r.StaleAfter) {
+		s.Presence = false
+		s.PresenceSince = nil
+	}
 	var events []Event
 	for range 3 {
 		next, ev, changed := step(s, now, r)

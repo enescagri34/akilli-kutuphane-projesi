@@ -90,34 +90,31 @@ SmartLibrary; kütüphane ve ortak çalışma alanlarındaki masaların doluluk 
 
 ```text
 smartlibrary/
-├── firmware/                # ESP32 kodları
-├── backend/                 # Go + Gin REST API
-├── frontend/                # React + TypeScript uygulaması
-├── simulator/               # 29 sanal masa için test verisi
-├── docs/                    # UML, Fritzing, rapor ve iş modeli
+├── FIRMWARE/                # ESP32 Arduino kodu ve bağlantı rehberi
+├── BACKEND/                 # Go + Gin API, PostgreSQL ve simülatör
+├── FRONTEND/                # React + TypeScript uygulaması
+├── docs/                    # İnceleme/rapor ve tasarım notları
 └── README.md
 ```
 
-Bu yapı geliştirme sırasında oluşturulacaktır; mevcut klasörler projenin ilerleme durumuna bağlıdır.
+Bu dizinler repodaki güncel yapıyı gösterir. Sensör telemetrisi ve simülatör backend içinde geliştirilmiştir.
 
 ## 🔌 Planlanan API Uç Noktaları
 
 | Yöntem | Uç nokta | Açıklama |
 | --- | --- | --- |
-| `POST` | `/api/telemetry` | ESP32'den sensör verisi almak |
+| `POST` | `/api/desks/telemetry` | ESP32'den sensör verisi almak |
 | `GET` | `/api/desks` | Masaların durumlarını listelemek |
 | `GET` | `/api/desks/:id` | Masa ayrıntılarını getirmek |
-| `POST` | `/api/sessions/check-in` | NFC sayfasından oturum başlatmak |
-| `POST` | `/api/sessions/check-out` | Oturumu sonlandırmak |
-| `GET` | `/api/sessions/me` | Öğrencinin aktif oturumunu getirmek |
-| `GET` | `/api/analytics/occupancy` | Doluluk istatistiklerini getirmek |
-| `GET` | `/api/alerts` | Kullanıcının uyarılarını listelemek |
+| `GET` | `/api/desks/:id/sessions` | Masanın sensörden türetilen oturumları |
+| `GET` | `/healthz` | Backend ve veritabanı sağlık kontrolü |
+| `GET` | `/api/analytics/usage` | Doluluk ve kullanım istatistiklerini getirmek |
+| — | NFC check-in / check-out / kullanıcı uyarıları | Henüz uygulanmadı; hedeflenen özellikler |
 
 ### Örnek telemetri isteği
 
 ```json
 {
-  "device_id": "esp32-desk-01",
   "desk_id": 1,
   "presence": true,
   "temperature": 23.8,
@@ -126,7 +123,7 @@ Bu yapı geliştirme sırasında oluşturulacaktır; mevcut klasörler projenin 
 }
 ```
 
-Bu JSON bir **taslak veri sözleşmesidir**; geliştirme sırasında ekip tarafından birlikte güncellenecektir. `light_raw` kalibre edilmiş lux değeri değil, ADC ölçümüdür.
+Bu JSON, **güncel backend API'siyle uyumludur**. Güncel ve eksiksiz sözleşme için [API_SOZLESMESI.md](API_SOZLESMESI.md) dosyasını esas alın. `light_raw` kalibre edilmiş lux değeri değil, ADC ölçümüdür.
 
 ## 👥 Ekip ve Görev Dağılımı
 
@@ -139,9 +136,11 @@ Bu JSON bir **taslak veri sözleşmesidir**; geliştirme sırasında ekip taraf�
 
 ## 🛠️ Geliştirme ve Kurulum Planı
 
-> Proje henüz geliştirme aşamasındadır. Aşağıdaki adımlar **hedeflenen geliştirme sırasını** gösterir; tamamlanmış kurulum talimatları değildir.
+> Proje geliştirme aşamasındadır. Var olan backend için [BACKEND/README.md](BACKEND/README.md),
+> ESP32 kurulumu için [FIRMWARE/README.md](FIRMWARE/README.md) dosyalarını kullanın.
+> Aşağıdaki maddeler geliştirme/test planını gösterir.
 
-1. Arduino IDE'de ESP32 bağlantısını ve seri monitör çıktısını doğrula.
+1. Arduino IDE'de ESP32 bağlantısını, sensörleri ve seri monitör çıktısını doğrula.
 2. LD2410C, DHT22, LDR ve RGB LED'i sırayla test et.
 3. Go + Gin projesini ve PostgreSQL veritabanını oluştur.
 4. `/api/telemetry` uç noktasını örnek JSON ile test et.
