@@ -3,25 +3,20 @@ import Box from '@mui/material/Box'
 import Paper from '@mui/material/Paper'
 import Tooltip from '@mui/material/Tooltip'
 import Typography from '@mui/material/Typography'
-import type { Desk, DeskStatus } from '../types/desk'
-
-const STATUS_INFO: Record<DeskStatus, { label: string; bg: string; text: string }> = {
-  empty: { label: 'Boş', bg: 'success.main', text: 'common.white' },
-  occupied: { label: 'Dolu', bg: 'error.main', text: 'common.white' },
-  grace: { label: 'Kısa süreli ayrıldı', bg: 'warning.main', text: 'rgba(0,0,0,0.87)' },
-}
+import type { Desk } from '../types/desk'
+import { DISPLAY_STATUS_INFO, STATUS_ORDER } from '../utils/deskAvailability'
 
 const displayValue = (value: number | null) => (value === null ? '—' : String(value))
 
 function DeskTile({ desk }: { desk: Desk }) {
-  const info = STATUS_INFO[desk.status]
+  const info = DISPLAY_STATUS_INFO[desk.display_status]
   return (
     <Tooltip
       arrow
       title={
         <Box sx={{ p: 0.5 }}>
           <Typography variant="subtitle2">
-            Masa {desk.desk_number} · {info.label}
+            Masa {desk.desk_number} · {info.label} · {desk.is_simulated ? 'Simüle' : 'Gerçek ESP32'}
           </Typography>
           <Typography variant="body2">Sıcaklık: {desk.temperature === null ? '—' : `${desk.temperature} °C`}</Typography>
           <Typography variant="body2">Nem: {desk.humidity === null ? '—' : `%${desk.humidity}`}</Typography>
@@ -58,12 +53,15 @@ function DeskTile({ desk }: { desk: Desk }) {
 function Legend() {
   return (
     <Box sx={{ display: 'flex', gap: 3, flexWrap: 'wrap', mb: 2 }}>
-      {Object.values(STATUS_INFO).map((s) => (
+      {STATUS_ORDER.map((status) => {
+        const s = DISPLAY_STATUS_INFO[status]
+        return (
         <Box key={s.label} sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
           <Box sx={{ width: 14, height: 14, borderRadius: '50%', bgcolor: s.bg }} />
           <Typography variant="body2">{s.label}</Typography>
         </Box>
-      ))}
+        )
+      })}
     </Box>
   )
 }
