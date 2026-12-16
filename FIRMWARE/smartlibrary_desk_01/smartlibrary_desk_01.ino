@@ -53,15 +53,18 @@ int lightRaw = 0;
 
 void updateLed() {
   // Ortak anot RGB: LOW = renk acik.
-  // Radar insan algiliyorsa (backend'in 30 sn teyidini beklemeden) kirmizi.
-  // Radar bos ve backend grace/occupied/unknown ise sari: masa musait degil.
-  // Yalnizca backend "empty" dediginde yesil.
-  const bool red = deskOccupied;
-  const bool green = !deskOccupied && backendStatus == BackendStatus::Empty;
-  const bool yellow = !deskOccupied && !green;
+  // Bos masa: radar yok + backend empty => YESIL.
+  // Yeni gelen kisi: radar var + backend empty => SARI (30 sn onay bekliyor).
+  // Onaylanmis kullanim ya da grace'den donus: radar var + backend
+  // occupied/grace => KIRMIZI.
+  // Ayrilan kisi veya baglanti belirsizligi: => SARI (musait degil).
+  const bool approvedPresence = deskOccupied &&
+      (backendStatus == BackendStatus::Occupied || backendStatus == BackendStatus::Grace);
+  const bool confirmedEmpty = !deskOccupied && backendStatus == BackendStatus::Empty;
+  const bool yellow = !approvedPresence && !confirmedEmpty;
 
-  digitalWrite(RED_PIN, (red || yellow) ? LOW : HIGH);
-  digitalWrite(GREEN_PIN, (green || yellow) ? LOW : HIGH);
+  digitalWrite(RED_PIN, (approvedPresence || yellow) ? LOW : HIGH);
+  digitalWrite(GREEN_PIN, (confirmedEmpty || yellow) ? LOW : HIGH);
   digitalWrite(BLUE_PIN, HIGH);
 }
 
@@ -75,7 +78,7 @@ void readSensors(unsigned long now) {
   if (rawPresence != deskOccupied && now - rawChangedAt >= RADAR_DEBOUNCE_MS) {
     deskOccupied = rawPresence;
     updateLed();
-    Serial.println(deskOccupied ? "RADAR: VAR (LED KIRMIZI)" : "RADAR: YOK (LED API DURUMUNA GORE)");
+    Serial.println(deskOccupied ? "RADAR: VAR (LED API ONAYINA GORE)" : "RADAR: YOK (LED API DURUMUNA GORE)");
   }
 
   if (now - lastDhtRead >= DHT_INTERVAL_MS) {
