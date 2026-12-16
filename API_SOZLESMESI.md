@@ -6,10 +6,15 @@ Frontend bu adreslere istek atar. Backend varsayılan olarak **http://localhost:
 **Genel kurallar**
 - Alan adları `snake_case` (örn: `desk_number`, `last_seen`).
 - Tarih/saatler ISO 8601 formatında (örn: `2026-12-09T14:32:00Z`).
-- Masa durumu (`status`) üç değerden biri olmalı:
+- Kalıcı masa durumu (`status`) üç değerden biri olmalı:
   - `empty` → boş
   - `occupied` → dolu (sensör insan algılıyor, 30 sn doğrulandı)
   - `grace` → kişi kısa süreliğine ayrıldı (10 dk bekleme süresi içinde)
+- **Görünüm durumu** (`display_status`) `empty / pending / occupied / grace` değerlerinden biridir.
+  `status=empty` ve `presence=true` ise `display_status=pending` döner.
+  Bu, yalnızca 30 sn **sensör onayı** bekleyen kişiyi anlatır; kullanıcı girişini onaylamaz.
+  Diğer durumlarda `display_status=status` olur.
+- `is_simulated` alanı gerçek ESP32 masası (false) ile sanal masayı (true) ayırır.
 
 ---
 
@@ -48,6 +53,8 @@ Backend notları:
     "zone": "A",
     "desk_number": "A-1",
     "status": "occupied",
+    "display_status": "occupied",
+    "is_simulated": false,
     "presence": true,
     "temperature": 23.8,
     "humidity": 47,
@@ -62,7 +69,9 @@ Backend notları:
 | `id` | sayı | Masa kimliği |
 | `zone` | yazı | Bölge: `A`, `B`, `C` |
 | `desk_number` | yazı | Ekranda görünen ad, örn: `A-1` |
-| `status` | yazı | `empty` / `occupied` / `grace` |
+| `status` | yazı | `empty` / `occupied` / `grace` (kalıcı sensör durumu) |
+| `display_status` | yazı | `empty` / `pending` / `occupied` / `grace` (UI/öneri durumu) |
+| `is_simulated` | true/false | `false` gerçek ESP32, `true` simülatör |
 | `presence` | true/false | Sensör şu an insan algılıyor mu |
 | `temperature` | sayı | °C |
 | `humidity` | sayı | % |
@@ -70,10 +79,17 @@ Backend notları:
 | `last_seen` | tarih | Son veri zamanı |
 
 Not: Gerçek masa sayısı az olacağı için backend 30 masaya tamamlayacak şekilde sanal masa üretebilir;
-frontend için gerçek ve sanal masa arasında fark yoktur.
+frontend gerçek ve simüle masaları `is_simulated` alanıyla ayrı etiketler.
 
 Not: Bir masadan henüz hiç ölçüm gelmediyse (ör. ESP32 bağlanmadan önce masa 1) `temperature`,
 `humidity`, `light_raw` ve `last_seen` alanları `null` olur. Frontend bu durumda "—" gibi bir değer göstermeli.
+
+---
+
+**Önemli kullanım kuralı:** Sadece `display_status=empty` olan masalar
+kullanılabilir/önerilebilir. `pending`, `occupied` ve `grace`
+durumlarında masa kullanıma kapalı sayılır. `pending` durumunda kalıcı
+`status=empty` kalması 30 saniyelik doğrulama mantığının parçasıdır.
 
 ---
 
