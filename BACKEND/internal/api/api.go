@@ -61,8 +61,10 @@ type deskJSON struct {
 	ID          int         `json:"id"`
 	Zone        string      `json:"zone"`
 	DeskNumber  string      `json:"desk_number"`
-	Status      desk.Status `json:"status"`
-	Presence    bool        `json:"presence"`
+	Status        desk.Status `json:"status"`
+	DisplayStatus string    `json:"display_status"` // Onay bekleme (pending) UI'da ayri gosterilir.
+	IsSimulated  bool      `json:"is_simulated"`
+	Presence      bool      `json:"presence"`
 	Temperature *float64    `json:"temperature"` // hiç ölçüm yoksa null
 	Humidity    *float64    `json:"humidity"`
 	LightRaw    *int        `json:"light_raw"`
@@ -87,9 +89,19 @@ type telemetryRequest struct {
 
 func isoTime(t time.Time) string { return t.UTC().Format(time.RFC3339) }
 
+// Kalici durum makinesi empty/occupied/grace kalir. Kisa sureli fiziksel
+// varlik dogrulamasini (empty + presence) API sunumunda "pending" olarak ayiririz.
+func displayStatus(d desk.Desk) string {
+	if d.Status == desk.StatusEmpty && d.Presence {
+		return "pending"
+	}
+	return string(d.Status)
+}
+
 func toDeskJSON(d desk.Desk) deskJSON {
 	out := deskJSON{
-		ID: d.ID, Zone: d.Zone, DeskNumber: d.DeskNumber, Status: d.Status, Presence: d.Presence,
+		ID: d.ID, Zone: d.Zone, DeskNumber: d.DeskNumber, Status: d.Status,
+		DisplayStatus: displayStatus(d), IsSimulated: d.IsSimulated, Presence: d.Presence,
 		Temperature: d.Temperature, Humidity: d.Humidity, LightRaw: d.LightRaw,
 	}
 	if d.LastSeen != nil {
