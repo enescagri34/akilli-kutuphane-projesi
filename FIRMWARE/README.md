@@ -1,8 +1,10 @@
 # SmartLibrary ESP32 — Masa A-1
 
-Bu klasörde **kullanıcının test ettiği pinlerle aynı** bağlantıları kullanan
-birleştirilmiş firmware bulunur. Sensörler LED'i yerel olarak yönetir;
-Wi-Fi bağlıyken **her 5 saniyede** Go API'ye JSON telemetri gönderilir.
+Bu klasörde gerçek masa A-1 için test edilen bağlantıları kullanan
+birleştirilmiş firmware bulunur. ESP32, Wi-Fi üzerinden **her 5 saniyede**
+Go API'ye JSON telemetri gönderir (HTTP 204) ve ardından
+`GET /api/desks/1` isteği ile backend'in güncel masa durumunu okuyarak
+RGB LED'i senkronize eder. Yeni kütüphane veya `secrets.h` ayarı gerektirmez.
 
 ## Pin bağlantıları
 
@@ -18,11 +20,32 @@ Wi-Fi bağlıyken **her 5 saniyede** Go API'ye JSON telemetri gönderilir.
 | RGB ortak anot (+) | 3V3 |
 | RGB kırmızı / yeşil / mavi | GPIO25 / GPIO26 / GPIO27 (her renk için 220Ω seri direnç) |
 
-**LED:** Kırmızı = radar insan görüyor; yeşil = radar boş görüyor.
-Backend 30 saniye varlık doğrulaması yaptığından LED ile API'nin
-`occupied` durumuna geçmesi arasında kısa gecikme normaldir.
-Sarı `grace` LED'i henüz yazılmadı; bunun için backend durumunu ESP32'ye
-geri döndüren ayrı bir özellik gerekir.
+## LED mantığı (backend ile senkron)
+
+| Radar (2 sn debounce) | Backend durumu | LED | Anlamı |
+| --- | --- | --- | --- |
+| İnsan algılamıyor | `empty` | 🟢 Yeşil | Masa boş ve kullanıma açık |
+| İnsan algılıyor | `empty` | 🟡 Sarı | Yeni kişi oturdu, backend'in 30 sn doluluk onayı bekleniyor |
+| İnsan algılıyor | `occupied` veya `grace` | 🔴 Kırmızı | Kullanım doğrulandı veya mevcut oturuma geri dönüldü |
+| İnsan algılamıyor | `occupied` veya `grace` | 🟡 Sarı | Masa hâlen kullanımda / geçici ayrılma |
+| Herhangi biri | Bilinmiyor veya 30 sn'den uzun senkronize olmadı | 🟡 Sarı | Bağlantı belirsiz; yanlış boş veya onaylanmış dolu göstermeyi önler |
+
+- ESP32 radarı yaklaşık 2 saniyede doğrular ve yeni kişiyi ilk etapta
+  **sarı** gösterir. Backend'de `OCCUPY_CONFIRM=30s` dolunca `occupied`
+  olur ve bir sonraki durum okumasında LED **kırmızıya** geçer.
+- Kişi ayrılınca `GRACE_PERIOD=10m` boyunca masa **sarı** kalır;
+  mevcut oturum sürerken geri gelirse LED **kırmızı**, süre dolarsa **yeşil** olur.
+- Buradaki sarı **30 saniyelik sensör onayı** anlamına gelir; ayrı bir
+  kullanıcı giriş/check-in işleminin tamamlandığını **kanıtlamaz**.
+  Gerçek uygulama hesabı ile giriş onayı eklenirse backend'de ayrı bir
+  `pending_checkin` durumu ve onay endpoint'i gerekecektir.
+- ESP32, başarılı her telemetri POST'undan sonra `GET /api/desks/1` yapar.
+  Backend yanıtı geçersizse veya ulaşılamazsa son durum kısa süre korunur;
+  30 saniye boyunca yeni durum alınamazsa radar boşken **sarı** gösterilir.
+- Sarı LED yalnızca `grace` demek değildir: API bağlantısı bilinmiyorken de
+  yanlışlıkla yeşil göstermek yerine sarı güvenli renk kullanılır.
+- Common-anode LED'de sarı için kırmızı ve yeşil bacaklar birlikte LOW yapılır;
+  mavi bacak kapalıdır.
 
 ## Kurulum (Arduino IDE)
 
@@ -61,6 +84,31 @@ birbirini görmesini engelleyebilir.
 Başarılı HTTP cevabı: **204**. `GET http://localhost:8080/api/desks/1`
 ile `last_seen` ve sensör değerlerini kontrol edin. DHT22 okumaları
 geçersizse sıcaklık/nem alanları atlanır, backend eski ölçümlerini korur.
+
+## Gerçek LED testi
+
+1. Backend, PostgreSQL ve ESP32'yi çalıştırın; Serial Monitor'de
+   `POST /api/desks/telemetry -> HTTP 204` satırlarını görün.
+2. Radar boşken API'de `status: empty` olduğunu doğrulayın: LED **yeşil**.
+3. Radar önüne geçin; yaklaşık 2 saniye sonra LED **sarı** olur.
+   API hâlâ `empty` olabilir: bu beklenen geçiş durumudur.
+4. Yaklaşık 30 saniye kesintisiz algılamadan sonra API `occupied` olur;
+   sonraki ESP32 GET isteğinden sonra LED **kırmızı** olmalıdır.
+5. Radardan uzaklaşın: LED **sarı**; API'de `grace` görmelisiniz.
+6. 10 dakika dolmadan geri dönün: LED **kırmızı**, API'de `occupied`.
+   Aynı çalışma oturumu sürer.
+7. Yeniden ayrılıp 10 dakika boyunca geri gelmeyin: API `empty`;
+   LED **yeşil** olmalıdır.
+8. API erişimini test amacıyla keserseniz: son başarılı okuma üzerinden
+   30 saniye geçince radar boşken LED **sarı** kalmalıdır.
+
+Serial Monitor durum değişikliğinde `Backend masa durumu: grace` gibi
+satırlar gösterir. Firmware'in güncel kodunu test etmek için, PR merge
+edildikten sonra son sürümü ESP32'ye **yeniden yüklemek gerekir**.
+Çalışan backend API'sinde değişiklik yoktur.
+
+**Önemli:** Bu test LED / doluluk senkronizasyonunu doğrular. QR, PWA veya
+kullanıcı check-in işlevi bu değişikliğin kapsamı dışındadır.
 
 **HTTP güvenliği:** Bu örnek yalnızca güvenilir yerel ağda kullanılmalıdır.
 İnternet erişimi açmadan önce HTTPS/TLS veya güvenli bir ağ geçidi

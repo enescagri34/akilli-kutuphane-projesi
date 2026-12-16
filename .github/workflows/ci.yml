@@ -38,6 +38,25 @@ jobs:
       - name: Compile backend
         run: go build ./cmd/server
 
+
+  firmware:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: arduino/setup-arduino-cli@v2
+      - name: Install ESP32 board package
+        run: |
+          arduino-cli core update-index --additional-urls https://espressif.github.io/arduino-esp32/package_esp32_index.json
+          arduino-cli core install esp32:esp32 --additional-urls https://espressif.github.io/arduino-esp32/package_esp32_index.json
+      - name: Install sensor libraries
+        run: |
+          arduino-cli lib install "DHT sensor library"
+          arduino-cli lib install "Adafruit Unified Sensor"
+      - name: Compile ESP32 firmware
+        run: |
+          cp FIRMWARE/smartlibrary_desk_01/secrets.example.h FIRMWARE/smartlibrary_desk_01/secrets.h
+          arduino-cli compile --fqbn esp32:esp32:esp32 FIRMWARE/smartlibrary_desk_01
+
   frontend:
     runs-on: ubuntu-latest
     defaults:
