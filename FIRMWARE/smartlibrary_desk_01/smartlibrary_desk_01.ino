@@ -1,7 +1,8 @@
 /*
   SmartLibrary — Masa A-1 (desk_id = 1)
   ESP32 NodeMCU-32S + LD2410C OUT + DHT22 + LDR + ortak anot RGB LED.
-  Telemetri: Wi-Fi üzerinden POST /api/desks/telemetry, 5 sn'de bir.
+  Telemetri: Wi-Fi uzerinden POST /api/desks/telemetry, 5 sn'de bir.
+  LED durumu: POST ardindan GET /api/desks/1 ile backend'den okunur.
   secrets.h dosyasını secrets.example.h'den kopyalayıp kendiniz doldurun.
 */
 #include <WiFi.h>
@@ -21,8 +22,24 @@ constexpr unsigned long RADAR_DEBOUNCE_MS = 2000;
 constexpr unsigned long DHT_INTERVAL_MS = 2500;
 constexpr unsigned long TELEMETRY_INTERVAL_MS = 5000;
 constexpr unsigned long WIFI_RETRY_MS = 10000;
+constexpr unsigned long STATUS_STALE_MS = 30000; // Uzun API kesintisinde masa bos gosterilmesin.
 
 DHT dht(DHT_PIN, DHT22);
+
+// LED: radar fiziksel varligi hizli gosterir; bos / gecici ayrilma
+// kararini Go backend'deki masa durumundan aliriz.
+enum class BackendStatus : uint8_t { Unknown, Empty, Occupied, Grace };
+BackendStatus backendStatus = BackendStatus::Unknown;
+unsigned long lastStatusSync = 0;
+
+const char* statusName(BackendStatus status) {
+  switch (status) {
+    case BackendStatus::Empty: return "empty";
+    case BackendStatus::Occupied: return "occupied";
+    case BackendStatus::Grace: return "grace";
+    default: return "unknown";
+  }
+}
 
 bool deskOccupied = false;
 bool rawPresence = false;
@@ -35,9 +52,16 @@ float humidity = NAN;
 int lightRaw = 0;
 
 void updateLed() {
-  // Ortak anot: LOW yanar, HIGH soner.
-  digitalWrite(RED_PIN, deskOccupied ? LOW : HIGH);
-  digitalWrite(GREEN_PIN, deskOccupied ? HIGH : LOW);
+  // Ortak anot RGB: LOW = renk acik.
+  // Radar insan algiliyorsa (backend'in 30 sn teyidini beklemeden) kirmizi.
+  // Radar bos ve backend grace/occupied/unknown ise sari: masa musait degil.
+  // Yalnizca backend "empty" dediginde yesil.
+  const bool red = deskOccupied;
+  const bool green = !deskOccupied && backendStatus == BackendStatus::Empty;
+  const bool yellow = !deskOccupied && !green;
+
+  digitalWrite(RED_PIN, (red || yellow) ? LOW : HIGH);
+  digitalWrite(GREEN_PIN, (green || yellow) ? LOW : HIGH);
   digitalWrite(BLUE_PIN, HIGH);
 }
 
@@ -51,7 +75,7 @@ void readSensors(unsigned long now) {
   if (rawPresence != deskOccupied && now - rawChangedAt >= RADAR_DEBOUNCE_MS) {
     deskOccupied = rawPresence;
     updateLed();
-    Serial.println(deskOccupied ? "MASA DOLU - KIRMIZI" : "MASA BOS - YESIL");
+    Serial.println(deskOccupied ? "RADAR: VAR (LED KIRMIZI)" : "RADAR: YOK (LED API DURUMUNA GORE)");
   }
 
   if (now - lastDhtRead >= DHT_INTERVAL_MS) {
@@ -85,17 +109,76 @@ String telemetryJson() {
   return body;
 }
 
-void sendTelemetry() {
+// GET /api/desks/1 JSON'undan sadece "status" string alanini okur.
+// Kendi Go backend'imizin sabit JSON semasini kullanir; ek kutuphane gerekmez.
+bool parseBackendStatus(const String& json, BackendStatus& result) {
+  const int key = json.indexOf("\"status\"");
+  if (key < 0) return false;
+  const int colon = json.indexOf(':', key + 8);
+  if (colon < 0) return false;
+  const int firstQuote = json.indexOf('"', colon + 1);
+  if (firstQuote < 0) return false;
+  const int lastQuote = json.indexOf('"', firstQuote + 1);
+  if (lastQuote < 0) return false;
+
+  const String status = json.substring(firstQuote + 1, lastQuote);
+  if (status == "empty") result = BackendStatus::Empty;
+  else if (status == "occupied") result = BackendStatus::Occupied;
+  else if (status == "grace") result = BackendStatus::Grace;
+  else return false;
+  return true;
+}
+
+// Mevcut TELEMETRY_URL uzerinden masa detay URL'si turetilir.
+// secrets.h'ye yeni ayar eklemeye gerek yoktur.
+void syncBackendStatus() {
+  const String telemetryPath = "/api/desks/telemetry";
+  String url = TELEMETRY_URL;
+  if (!url.endsWith(telemetryPath)) {
+    Serial.println("HATA: TELEMETRY_URL /api/desks/telemetry ile bitmeli");
+    return;
+  }
+  url.remove(url.length() - telemetryPath.length());
+  url += "/api/desks/1";
+
+  WiFiClient client;
+  HTTPClient http;
+  if (!http.begin(client, url)) {
+    Serial.println("HATA: Masa durum URL gecersiz");
+    return;
+  }
+  http.setTimeout(3000);
+  const int code = http.GET();
+  if (code == HTTP_CODE_OK) {
+    BackendStatus next;
+    if (parseBackendStatus(http.getString(), next)) {
+      if (backendStatus != next) {
+        Serial.print("Backend masa durumu: ");
+        Serial.println(statusName(next));
+      }
+      backendStatus = next;
+      lastStatusSync = millis();
+      updateLed();
+    } else {
+      Serial.println("HATA: API JSON'unda gecerli status yok");
+    }
+  } else {
+    Serial.printf("GET /api/desks/1 -> HTTP %d\n", code);
+  }
+  http.end();
+}
+
+bool sendTelemetry() {
   if (WiFi.status() != WL_CONNECTED) {
     Serial.println("Telemetri bekliyor: Wi-Fi bagli degil");
-    return;
+    return false;
   }
 
   WiFiClient client;
   HTTPClient http;
   if (!http.begin(client, TELEMETRY_URL)) {
     Serial.println("HATA: Telemetri URL gecersiz");
-    return;
+    return false;
   }
   http.setTimeout(3000);
   http.addHeader("Content-Type", "application/json");
@@ -111,6 +194,7 @@ void sendTelemetry() {
     Serial.println(http.getString());
   }
   http.end();
+  return code == HTTP_CODE_NO_CONTENT;
 }
 
 void setup() {
@@ -151,9 +235,20 @@ void loop() {
     Serial.println("Wi-Fi yeniden baglanmaya calisiliyor...");
   }
 
+  // Server durumu 30 sn'dir dogrulanamiyorsa yanlis yesil yakmayalim.
+  if (backendStatus != BackendStatus::Unknown &&
+      now - lastStatusSync >= STATUS_STALE_MS) {
+    backendStatus = BackendStatus::Unknown;
+    updateLed();
+    Serial.println("Backend durum bilgisi eski: LED guvenli modda");
+  }
+
   if (now - lastTelemetry >= TELEMETRY_INTERVAL_MS) {
     lastTelemetry = now;
-    sendTelemetry();
+    // POST basariliysa ayni backend'den durum al ve LED'i guncelle.
+    if (sendTelemetry()) {
+      syncBackendStatus();
+    }
   }
 
   delay(50);
