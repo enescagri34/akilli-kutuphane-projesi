@@ -8,6 +8,7 @@ import { useDesks } from '../api/desks'
 import DeskMap from '../components/DeskMap'
 import StatCard from '../components/StatCard'
 import RecommendedDesks from '../components/RecommendedDesks'
+import { countDesks } from '../utils/deskAvailability'
 
 export default function StudentPage() {
   const { data: desks, isLoading, isError } = useDesks()
@@ -15,10 +16,7 @@ export default function StudentPage() {
   if (isLoading) return <CircularProgress />
   if (isError || !desks) return <Alert severity="error">Masa bilgileri alınamadı.</Alert>
 
-  const total = desks.length
-  const occupied = desks.filter((d) => d.status !== 'empty').length
-  const empty = total - occupied
-  const rate = total === 0 ? 0 : Math.round((occupied / total) * 100)
+  const counts = countDesks(desks)
   const zones = [...new Set(desks.map((d) => d.zone))]
 
   return (
@@ -31,14 +29,16 @@ export default function StudentPage() {
         sx={{
           display: 'grid',
           gap: 2,
-          gridTemplateColumns: { xs: '1fr 1fr', md: 'repeat(4, 1fr)' },
+          gridTemplateColumns: { xs: '1fr 1fr', md: 'repeat(3, 1fr)' },
           mb: 3,
         }}
       >
-        <StatCard label="Toplam masa" value={total} />
-        <StatCard label="Boş masa" value={empty} color="success.main" />
-        <StatCard label="Dolu masa" value={occupied} color="error.main" />
-        <StatCard label="Doluluk" value={`%${rate}`} />
+        <StatCard label="Toplam masa" value={counts.total} />
+        <StatCard label="Boş masa" value={counts.empty} color="success.main" />
+        <StatCard label="Dolu masa" value={counts.occupied} color="error.main" />
+        <StatCard label="Onay bekleyen" value={counts.pending} color="warning.main" />
+        <StatCard label="Kısa süreli ayrılan" value={counts.grace} color="warning.main" />
+        <StatCard label="Kullanılamayan (%)" value={`%${counts.unavailableRate}`} />
       </Box>
 
       <Typography variant="h6" sx={{ mb: 2 }}>
@@ -54,8 +54,9 @@ export default function StudentPage() {
         </Typography>
         {zones.map((zone) => {
           const zoneDesks = desks.filter((d) => d.zone === zone)
-          const zoneBusy = zoneDesks.filter((d) => d.status !== 'empty').length
-          const zoneRate = Math.round((zoneBusy / zoneDesks.length) * 100)
+          const zoneCounts = countDesks(zoneDesks)
+          const zoneBusy = zoneCounts.unavailable
+          const zoneRate = zoneCounts.unavailableRate
           return (
             <Box key={zone} sx={{ mb: 2 }}>
               <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 0.5 }}>
