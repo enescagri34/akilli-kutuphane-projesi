@@ -8,6 +8,7 @@ import { BarChart } from '@mui/x-charts/BarChart'
 import StatCard from '../components/StatCard'
 import { useAdminAnalytics } from '../api/analytics'
 import { useDesks } from '../api/desks'
+import { countDesks } from '../utils/deskAvailability'
 
 function formatDuration(minutes: number) {
   const h = Math.floor(minutes / 60)
@@ -23,8 +24,7 @@ export default function AdminPage() {
   if (isError || !data) return <Alert severity="error">İstatistikler alınamadı.</Alert>
 
   const { summary, hourly, zones, weekly } = data
-  const busyNow = desks ? desks.filter((d) => d.status !== 'empty').length : 0
-  const rateNow = desks && desks.length ? Math.round((busyNow / desks.length) * 100) : 0
+  const counts = countDesks(desks ?? [])
 
   return (
     <>
@@ -40,7 +40,8 @@ export default function AdminPage() {
           mb: 3,
         }}
       >
-        <StatCard label="Şu anki doluluk" value={`%${rateNow}`} hint={`${busyNow} / ${desks?.length ?? 0} masa`} />
+        <StatCard label="Şu an kullanılamayan" value={`%${counts.unavailableRate}`}
+          hint={`${counts.unavailable} / ${counts.total} masa · ${counts.occupied} dolu, ${counts.pending} onay bekliyor, ${counts.grace} ayrıldı`} />
         <StatCard label="Bugünkü toplam kullanım" value={`${summary.total_usage_hours} saat`} />
         <StatCard label="En yoğun saat" value={summary.peak_hour} />
         <StatCard label="Ortalama oturum" value={formatDuration(summary.avg_session_minutes)} />
