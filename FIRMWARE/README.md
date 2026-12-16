@@ -24,15 +24,21 @@ RGB LED'i senkronize eder. Yeni kütüphane veya `secrets.h` ayarı gerektirmez.
 
 | Radar (2 sn debounce) | Backend durumu | LED | Anlamı |
 | --- | --- | --- | --- |
-| İnsan algılıyor | Herhangi biri | 🔴 Kırmızı | Fiziksel varlık var; masa kullanılıyor (backend 30 sn doğrularken de güvenli) |
+| İnsan algılamıyor | `empty` | 🟢 Yeşil | Masa boş ve kullanıma açık |
+| İnsan algılıyor | `empty` | 🟡 Sarı | Yeni kişi oturdu, backend'in 30 sn doluluk onayı bekleniyor |
+| İnsan algılıyor | `occupied` veya `grace` | 🔴 Kırmızı | Kullanım doğrulandı veya mevcut oturuma geri dönüldü |
 | İnsan algılamıyor | `occupied` veya `grace` | 🟡 Sarı | Masa hâlen kullanımda / geçici ayrılma |
-| İnsan algılamıyor | `empty` | 🟢 Yeşil | Backend masayı boş olarak onayladı |
-| İnsan algılamıyor | Bilinmiyor veya 30 sn'den uzun senkronize olmadı | 🟡 Sarı | Bağlantı belirsiz; yanlış boş göstermeyi önler |
+| Herhangi biri | Bilinmiyor veya 30 sn'den uzun senkronize olmadı | 🟡 Sarı | Bağlantı belirsiz; yanlış boş veya onaylanmış dolu göstermeyi önler |
 
-- ESP32 hâlâ radarın durumunu hızlı algılar (2 sn); Go backend ise
-  `OCCUPY_CONFIRM=30s` ile gerçek `occupied` durumuna geçer.
+- ESP32 radarı yaklaşık 2 saniyede doğrular ve yeni kişiyi ilk etapta
+  **sarı** gösterir. Backend'de `OCCUPY_CONFIRM=30s` dolunca `occupied`
+  olur ve bir sonraki durum okumasında LED **kırmızıya** geçer.
 - Kişi ayrılınca `GRACE_PERIOD=10m` boyunca masa **sarı** kalır;
-  kişi geri gelirse LED **kırmızı**, süre dolarsa **yeşil** olur.
+  mevcut oturum sürerken geri gelirse LED **kırmızı**, süre dolarsa **yeşil** olur.
+- Buradaki sarı **30 saniyelik sensör onayı** anlamına gelir; ayrı bir
+  kullanıcı giriş/check-in işleminin tamamlandığını **kanıtlamaz**.
+  Gerçek uygulama hesabı ile giriş onayı eklenirse backend'de ayrı bir
+  `pending_checkin` durumu ve onay endpoint'i gerekecektir.
 - ESP32, başarılı her telemetri POST'undan sonra `GET /api/desks/1` yapar.
   Backend yanıtı geçersizse veya ulaşılamazsa son durum kısa süre korunur;
   30 saniye boyunca yeni durum alınamazsa radar boşken **sarı** gösterilir.
@@ -84,14 +90,16 @@ geçersizse sıcaklık/nem alanları atlanır, backend eski ölçümlerini korur
 1. Backend, PostgreSQL ve ESP32'yi çalıştırın; Serial Monitor'de
    `POST /api/desks/telemetry -> HTTP 204` satırlarını görün.
 2. Radar boşken API'de `status: empty` olduğunu doğrulayın: LED **yeşil**.
-3. Radar önüne geçin; yaklaşık 2 saniye sonra LED **kırmızı** olur.
-   Backend yaklaşık 30 saniyelik kesintisiz varlıktan sonra `occupied` olur.
-4. Radardan uzaklaşın: LED **sarı**; API'de `grace` görmelisiniz.
-5. 10 dakika dolmadan geri dönün: LED **kırmızı**, API'de `occupied`.
+3. Radar önüne geçin; yaklaşık 2 saniye sonra LED **sarı** olur.
+   API hâlâ `empty` olabilir: bu beklenen geçiş durumudur.
+4. Yaklaşık 30 saniye kesintisiz algılamadan sonra API `occupied` olur;
+   sonraki ESP32 GET isteğinden sonra LED **kırmızı** olmalıdır.
+5. Radardan uzaklaşın: LED **sarı**; API'de `grace` görmelisiniz.
+6. 10 dakika dolmadan geri dönün: LED **kırmızı**, API'de `occupied`.
    Aynı çalışma oturumu sürer.
-6. Yeniden ayrılıp 10 dakika boyunca geri gelmeyin: API `empty`;
+7. Yeniden ayrılıp 10 dakika boyunca geri gelmeyin: API `empty`;
    LED **yeşil** olmalıdır.
-7. API erişimini test amacıyla keserseniz: son başarılı okuma üzerinden
+8. API erişimini test amacıyla keserseniz: son başarılı okuma üzerinden
    30 saniye geçince radar boşken LED **sarı** kalmalıdır.
 
 Serial Monitor durum değişikliğinde `Backend masa durumu: grace` gibi
