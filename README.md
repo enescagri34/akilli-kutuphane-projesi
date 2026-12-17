@@ -8,13 +8,13 @@
 
 SmartLibrary; kütüphane ve ortak çalışma alanlarındaki masaların doluluk durumunu algılayan, ortam koşullarını izleyen ve öğrencilerin masa kullanım süreçlerini web üzerinden yönetmesini hedefleyen bir IoT sistemidir.
 
-İlk prototipte **1 gerçek akıllı masa** (ESP32 + sensörler + QR kodi) kurulacak; **29 simüle masa** ile toplam 30 masalık bir kütüphane senaryosu gösterilecektir. Simülasyon verileri, gerçek sensör ölçümlerinden açıkça ayrı tutulacaktır.
+İlk prototipte **1 gerçek akıllı masa** (ESP32 + sensörler + QR kodu) kurulacak; **29 simüle masa** ile toplam 30 masalık bir kütüphane senaryosu gösterilecektir. Simülasyon verileri, gerçek sensör ölçümlerinden açıkça ayrı tutulacaktır.
 
 ## 🎯 Hedefler
 
 - Masaların insan varlığına göre **boş / dolu** durumlarını izlemek.
 - Sıcaklık, nem ve ışık seviyelerini ölçmek.
-- Öğrencilerin masadaki **QR kodini telefonla okutarak** ilgili masa sayfasına ulaşmasını sağlamak.
+- Öğrencilerin masadaki **QR koduni telefonla okutarak** ilgili masa sayfasına ulaşmasını sağlamak.
 - Kullanıcı doğrulamasından sonra masa için ayrı bir check-in oturumu başlatmak ve sonlandırmak (yalnızca gerçek masa).
 - Öğrenci masadan ayrıldığında **30 dakikalık** süreyi takip ederek kullanıcı panelinde uyarı oluşturmak (push bildirimi değil).
 - Yönetici panelinde masa kullanım istatistiklerini ve ortam ölçümlerini görselleştirmek.
@@ -29,7 +29,7 @@ SmartLibrary; kütüphane ve ortak çalışma alanlarındaki masaların doluluk 
 | Sıcaklık / nem | DHT22 (3 pinli modül) |
 | Işık | LDR fotodirenç + 10 kΩ direnç |
 | Masa durum ışığı | Ortak anot RGB LED + 220 Ω dirençler |
-| Telefon ile masa tanımlama | NTAG213 QR kodi (NDEF URL) |
+| Telefon ile masa tanımlama | Basılabilir QR kod (masa URL'si) |
 | Gömülü yazılım | C/C++, Arduino IDE |
 | İletişim | Wi-Fi, HTTP, JSON |
 | Backend | Go (Golang), Gin Framework |
@@ -37,7 +37,7 @@ SmartLibrary; kütüphane ve ortak çalışma alanlarındaki masaların doluluk 
 | Frontend | React, TypeScript, Vite, Material UI |
 | Dokümantasyon | UML, Fritzing, Business Model Canvas |
 
-**Not:** QR kodi ESP32'ye bağlı değildir. Telefon etiketteki web bağlantısını açar; masa oturumu backend tarafından yönetilir.
+**Not:** QR kodu ESP32'ye bağlı değildir. Telefon QR'daki masa bağlantısını açar; masa oturumu backend tarafından yönetilir.
 
 ## 🏗️ Sistem Mimarisi
 
@@ -68,7 +68,7 @@ SmartLibrary; kütüphane ve ortak çalışma alanlarındaki masaların doluluk 
     |       Öğrenci paneli / Yönetici paneli      |
     +---------------------------------------------+
 
-    QR kodi (Masa 01) --[telefon URL açar]--> Web arayüzü
+    QR kodu (Masa 01) --[telefon URL açar]--> Web arayüzü
     29 sanal masa ---------[simüle telemetri]--> Go API
 ```
 
@@ -76,13 +76,13 @@ SmartLibrary; kütüphane ve ortak çalışma alanlarındaki masaların doluluk 
 
 1. ESP32, sensörlerden ölçüm alarak backend'e gönderir.
 2. Sistem masanın fiziksel doluluk durumunu belirler.
-3. Öğrenci QR kodini telefonuyla okutarak masanın web sayfasını açar.
+3. Öğrenci QR koduni telefonuyla okutarak masanın web sayfasını açar.
 4. Öğrenci giriş yaptıktan ve sensör en az 30 saniye varlık doğruladıktan sonra kullanıcı check-in'i oluşur; masa kırmızı olur.
 5. Sensör insan varlığının kaybolduğunu algıladığında geçici ayrılma durumu başlar.
 6. Ayrılma **30 dakika** sürerse aktif check-in sahibinin panelinde uyarı görünür.
 7. Yönetici, kullanım istatistiklerini ve ortam verilerini web panelinden inceler.
 
-> **Güvenlik sınırı:** Statik QR bağlantısı kopyalanabilir. NFC okutma tek başına fiziksel konum veya kimlik kanıtı değildir. İlk sürümde hesap kontrolü ve sensör durumu birlikte değerlendirilecektir; kriptografik etiketler ve daha güçlü fiziksel doğrulama ileri aşama konularıdır.
+> **Güvenlik sınırı:** Statik QR bağlantısı kopyalanabilir. QR okutma tek başına fiziksel konum veya kimlik kanıtı değildir. İlk sürümde hesap kontrolü ve sensör durumu birlikte değerlendirilecektir; güçlü fiziksel QR doğrulaması sonraki aşama konusudur.
 >
 > **Otomatik boşaltma:** Kullanıcı check-in'i 30 dakika sonunda otomatik kapatılmaz; panel içi uyarı gösterilir. Sensöre bağlı ayrı oturumun grace süresi 10 dakikadır. İkisi farklı kayıtlardır.
 
@@ -154,10 +154,10 @@ Bu JSON, **güncel backend API'siyle uyumludur**. Güncel ve eksiksiz sözleşme
 1. Arduino IDE'de ESP32 bağlantısını, sensörleri ve seri monitör çıktısını doğrula.
 2. LD2410C, DHT22, LDR ve RGB LED'i sırayla test et.
 3. Go + Gin projesini ve PostgreSQL veritabanını oluştur.
-4. `/api/telemetry` uç noktasını örnek JSON ile test et.
+4. `/api/desks/telemetry` uç noktasını örnek JSON ile test et.
 5. React + Vite uygulamasını örnek masa verileriyle çalıştır.
 6. ESP32 → Backend → PostgreSQL → React uçtan uca entegrasyonunu tamamla.
-7. NTAG213 QR kodine masaya özel web bağlantısı yaz.
+7. NTAG213 QR kodune masaya özel web bağlantısı yaz.
 8. Check-in, çalışma oturumu ve 30 dakikalık panel uyarısını gerçek cihazla doğrula.
 9. 29 simüle masa, grafikler, mobil görünüm ve test senaryolarını ekle.
 
@@ -175,14 +175,15 @@ Bu JSON, **güncel backend API'siyle uyumludur**. Güncel ve eksiksiz sözleşme
 - [ ] QR ile masa sayfasına erişim ve kullanıcı check-in (kod var, fiziksel test bekleniyor)
 - [ ] Kullanıcı oturumu ve 30 dakika panel uyarısının canlı kabul testi
 - [x] 29 sanal masa simülasyonu
-- [ ] Testler, UML, Fritzing ve rapor
+- [ ] Son fiziksel testler ve native Fritzing (.fzz) dosyası
+- [x] Kod testleri, UML, rapor, Business Model Canvas ve Big Data taslağı
 
 ## 🧪 Test Senaryoları
 
 - İnsan sensörün önüne geçtiğinde masa durumu doğru değişiyor mu?
 - Kullanıcı kısa süreli ayrıldığında yanlışlıkla yeni oturum açılıyor mu?
 - Sensör bağlantısı kesildiğinde masa durumu güvenli biçimde **bilinmiyor** olarak ele alınıyor mu?
-- QR kodi iPhone ve Android üzerinden masanın doğru sayfasını açıyor mu?
+- QR kodu iPhone ve Android üzerinden masanın doğru sayfasını açıyor mu?
 - Aynı masada eşzamanlı iki aktif oturum engelleniyor mu?
 - 30 dakikalık ayrılma kuralı kısa test süresiyle simüle edilip doğrulanabiliyor mu?
 - Gerçek ve simüle telemetri verileri birbirinden ayırt edilebiliyor mu?
@@ -193,7 +194,7 @@ Bu JSON, **güncel backend API'siyle uyumludur**. Güncel ve eksiksiz sözleşme
 **Ders:** BSM 313 – Nesnelerin İnterneti ve Uygulamaları  
 **Doküman teslim hedefi:** 18 Aralık 2026
 
-Planlanan raporda UML diyagramları, Fritzing devre şeması, Business Model Canvas, test sonuçları ve çok sayıda masaya ölçeklenebilecek büyük veri altyapısı tasarımı yer alacaktır.
+Teknik rapor docs/RAPOR_TESLIM_2026-12-18.md içinde, ayrıca düzenlenebilir Word/PDF teslim kopyası hazırlanmıştır. Pin şeması ve Fritzing için netlist docs/FRITZING_PIN_BAGLANTILARI.md dosyasındadır; native .fzz ayrıca oluşturulmalıdır.
 
 **Gelecek geliştirmeler:** PN532 ile uyumlu öğrenci kartı okuma, kriptografik NFC doğrulama, gerçek mobil push bildirimleri, MQTT ile çoklu cihaz haberleşmesi, otomatik masa serbest bırakma ve ileri analizler.
 
