@@ -40,8 +40,7 @@ Sunucu açılınca http://localhost:8080/healthz adresi
 > içinde `localhost:5433` kullandığınızdan emin olun.
 > **Mevcut veritabanlarınızı silmek için `docker compose down -v` kullanmayın.**
 
-İlk açılışta tablolar ve 30 masa (A-1…C-10) otomatik oluşturulur. Frontend'i gerçek veriye geçirmek için
-`FRONTEND/src/api/desks.ts` ve `FRONTEND/src/api/analytics.ts` içindeki `USE_MOCK` değeri `false` yapılır;
+İlk açılışta tablolar ve 30 masa (A-1…C-10) otomatik oluşturulur. Frontend varsayılan olarak canlı API kullanır;
 Vite `/api` isteklerini 8080'e yönlendirir.
 
 ## Uç noktalar
@@ -127,9 +126,43 @@ internal/simulator/      sanal masa verisi
 internal/api/            HTTP handler'ları
 ```
 
-## Henüz tamamlanmayan işlevler
+## Kullanıcı girişi ve QR ile check-in
 
-NFC check-in/check-out, öğrenci hesapları ve kullanıcıya bağlı 30 dk ayrılma
-uyarısı **henüz uygulanmadı**. Mevcut sensör kaynaklı otomatik oturumlar,
-kimlik doğrulanmış öğrenci oturumları değildir. Bu ayrım sistem mimarisinde
-korunmalıdır.
+Yeni migration `002_user_checkins.sql` kullanıcıları ve
+sensör oturumlarından **ayrı** kullanıcı girişlerini kaydeder.
+Kullanıcı şifreleri bcrypt ile hash'lenir; rastgele 12 saatlik oturum
+token'larının veritabanına yalnızca SHA-256 özeti yazılır.
+
+| Yöntem | Uç nokta | Kimlik |
+|---|---|---|
+| POST | `/api/auth/register` | `{"username":"...","password":"..."}`; ilk token |
+| POST | `/api/auth/login` | Token döndürür |
+| POST | `/api/auth/logout` | Bearer |
+| GET | `/api/me/checkin` | Bearer; aktif kişisel oturum veya `null` |
+| POST | `/api/desks/:id/checkin` | Bearer; gerçek masada 30 sn sensör onayı gerekir |
+| POST | `/api/desks/:id/checkout` | Bearer; yalnızca kendi oturumu kapanır |
+
+Bearer token başlığı: `Authorization: Bearer <token>`.
+Aynı kullanıcı ya da aynı masa için iki aktif check-in'e veritabanı izin vermez.
+Kullanıcı yokken `absent_since` tutulur ve `WARNING_AFTER=30m`
+geçilince `/api/me/checkin` yanıtındaki `absence_warning=true` olur.
+Bu **panel içi uyarıdır**; push/SMS yoktur. 10 dk sensör `grace`
+süresi ayrı bir veri akışıdır; kullanıcı check-in'i otomatik kapatılmaz.
+
+`CHECKIN_REQUIRED=true` varsayılandır: gerçek masada sensör 30 sn onaylansa
+dahi kullanıcı check-in olmadan `display_status=pending` (sarı) kalır.
+Sadece aktif check-in + sensör onaylandığında kırmızı olur.
+Acil yerel demo için `CHECKIN_REQUIRED=false` eski yalnızca sensör
+davranışını sağlar. `status` alanı değişmez; `display_status` boş,
+bekleyen, dolu, grace ve çevrimdışı durumlarını döndürür.
+
+**Güvenlik:** Bu özellik güvenilir LAN prototipidir. QR URL'si
+kopyalanabilir; parola/giriş HTTP üzerinden internette kullanılmamalıdır.
+Gerçek dağıtımda TLS, rate limiting, hesap doğrulama, role-based admin
+yetkileri ve fiziksel QR kanıtı gereklidir. Admin analitiğinde şu an
+yetki kontrolü bulunmuyor.
+
+## Henüz tamamlanmayan ürünleştirme
+
+Mobil push/SMS, ödeme, kampüs SSO, çoklu cihaz kimlik altyapısı,
+TLS üzerinden dağıtım ve oturum kurtarma/paketleme sürüm sonrası işlerdir.
