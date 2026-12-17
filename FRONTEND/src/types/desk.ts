@@ -4,7 +4,7 @@ export type DeskStatus = 'empty' | 'occupied' | 'grace'
 
 // API'nin gorunum durumu. pending = empty + presence:true (sensor onay sureci).
 // Kullanici girisi/check-in yapildigi anlamina gelmez.
-export type DeskDisplayStatus = DeskStatus | 'pending'
+export type DeskDisplayStatus = DeskStatus | 'pending' | 'offline'
 
 export interface Desk {
   id: number
@@ -13,6 +13,7 @@ export interface Desk {
   status: DeskStatus
   display_status: DeskDisplayStatus // Backend tarafindan hesaplanan masa gorunumu
   is_simulated: boolean // Masa gercek ESP32 mi yoksa simulator mu?
+  checkin_active: boolean // Masada kimlikli aktif check-in var mi?
   presence: boolean     // sensör şu an insan algılıyor mu
   temperature: number | null  // °C; ilk okuma yoksa null
   humidity: number | null     // %
