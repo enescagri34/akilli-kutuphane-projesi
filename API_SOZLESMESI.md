@@ -10,11 +10,18 @@ Frontend bu adreslere istek atar. Backend varsayılan olarak **http://localhost:
   - `empty` → boş
   - `occupied` → dolu (sensör insan algılıyor, 30 sn doğrulandı)
   - `grace` → kişi kısa süreliğine ayrıldı (10 dk bekleme süresi içinde)
-- **Görünüm durumu** (`display_status`) `empty / pending / occupied / grace` değerlerinden biridir.
+- **Görünüm durumu** (`display_status`) `empty / pending / occupied / grace / offline` değerlerinden biridir.
   `status=empty` ve `presence=true` ise `display_status=pending` döner.
   Bu, yalnızca 30 sn **sensör onayı** bekleyen kişiyi anlatır; kullanıcı girişini onaylamaz.
-  Diğer durumlarda `display_status=status` olur.
+  `CHECKIN_REQUIRED=true` iken gerçek masada sensör onaylı
+  `status=occupied` durumu aktif kullanıcı check-in'i yoksa yine
+  `display_status=pending` olarak gösterilir. Aktif check-in
+  `checkin_active=true` ve sensör onayı varsa `occupied` gösterilir.
+  Uzun süre sensör verisi yoksa `offline` döner (son veri eski veya yok).
+  Aktif check-in sürerken sensör `empty` olduğunda masa güvenlik için
+  `grace` gösterilir. Simüle masalarda check-in şartı yoktur.
 - `is_simulated` alanı gerçek ESP32 masası (false) ile sanal masayı (true) ayırır.
+- `checkin_active` alanı bir masada kimlikli aktif check-in bulunup bulunmadığını belirtir; kullanıcı kimliği paylaşılmaz.
 
 ---
 
@@ -55,6 +62,7 @@ Backend notları:
     "status": "occupied",
     "display_status": "occupied",
     "is_simulated": false,
+    "checkin_active": true,
     "presence": true,
     "temperature": 23.8,
     "humidity": 47,
@@ -70,8 +78,9 @@ Backend notları:
 | `zone` | yazı | Bölge: `A`, `B`, `C` |
 | `desk_number` | yazı | Ekranda görünen ad, örn: `A-1` |
 | `status` | yazı | `empty` / `occupied` / `grace` (kalıcı sensör durumu) |
-| `display_status` | yazı | `empty` / `pending` / `occupied` / `grace` (UI/öneri durumu) |
+| `display_status` | yazı | `empty` / `pending` / `occupied` / `grace` / `offline` (UI/öneri durumu) |
 | `is_simulated` | true/false | `false` gerçek ESP32, `true` simülatör |
+| `checkin_active` | true/false | Kimlikli aktif masa oturumu var mı? |
 | `presence` | true/false | Sensör şu an insan algılıyor mu |
 | `temperature` | sayı | °C |
 | `humidity` | sayı | % |
@@ -87,7 +96,7 @@ Not: Bir masadan henüz hiç ölçüm gelmediyse (ör. ESP32 bağlanmadan önce 
 ---
 
 **Önemli kullanım kuralı:** Sadece `display_status=empty` olan masalar
-kullanılabilir/önerilebilir. `pending`, `occupied` ve `grace`
+kullanılabilir/önerilebilir. `pending`, `occupied`, `grace` ve `offline`
 durumlarında masa kullanıma kapalı sayılır. `pending` durumunda kalıcı
 `status=empty` kalması 30 saniyelik doğrulama mantığının parçasıdır.
 
@@ -165,6 +174,26 @@ Masa yoksa `404`.
 | `hourly` | Bugün 08:00–22:00 arası her saatin doluluk yüzdesi |
 | `zones` | Bugün bölge başına toplam kullanım (saat) |
 | `weekly` | Bu haftanın her günü için toplam kullanım (saat) |
+
+---
+
+## 6. Kimlikli kullanıcı işlemleri
+
+| Yöntem | Yol | İstek / cevap |
+|---|---|---|
+| POST | `/api/auth/register` | `{"username":"demo_ogrenci","password":"demoParola123"}`, 201 + `{"token":"..."}` |
+| POST | `/api/auth/login` | Aynı JSON, 200 + token |
+| POST | `/api/auth/logout` | `Authorization: Bearer <token>`, 204 |
+| GET | `/api/me/checkin` | Bearer; aktif kişisel oturum veya `null` |
+| POST | `/api/desks/:id/checkin` | Bearer; 30 saniye sensör onayı gerekir, 201 veya 409 |
+| POST | `/api/desks/:id/checkout` | Bearer; yalnızca kendi oturumu, 204 |
+
+Kullanıcı kayıt şifresi 8–72 karakter, kullanıcı adı 3–32 karakter olmalıdır.
+Aynı masaya veya aynı kullanıcıya iki aktif oturum açılmaz.
+`/api/me/checkin` yanıtında `absent_since` ve
+`absence_warning` vardır: masadan **30 dakika ayrılma** sonrası panelde
+uyarı gösterilir. Oturum otomatik kapanmaz. Bu akış güvenilir yerel ağ
+prototipidir; HTTPS ve rate limiting olmadan internette kullanmayın.
 
 ---
 
