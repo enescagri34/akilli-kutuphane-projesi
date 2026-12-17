@@ -58,7 +58,7 @@ Hatalar `{"error": "..."}` biçimindedir.
 
 ## Masa durumu nasıl belirlenir
 
-Oturumlar giriş/NFC ile değil, sensörden otomatik çıkarılır:
+**Sensör oturumları**, kullanıcı check-in'inden farklıdır; sensörden otomatik çıkarılır:
 
 ```
 empty ──(varlık 30 sn kesintisiz)──▶ occupied ──(varlık yok)──▶ grace
