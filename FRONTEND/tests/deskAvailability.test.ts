@@ -9,7 +9,7 @@ function desk(id: number, display_status: DeskDisplayStatus, overrides: Partial<
     id,
     zone: id < 4 ? 'A' : 'B',
     desk_number: `A-${id}`,
-    status: display_status === 'pending' ? 'empty' : display_status,
+    status: display_status === 'pending' || display_status === 'offline' ? 'empty' : display_status,
     display_status,
     is_simulated: id !== 1,
     checkin_active: display_status === 'occupied',
