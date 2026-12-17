@@ -8,15 +8,15 @@
 
 SmartLibrary; kütüphane ve ortak çalışma alanlarındaki masaların doluluk durumunu algılayan, ortam koşullarını izleyen ve öğrencilerin masa kullanım süreçlerini web üzerinden yönetmesini hedefleyen bir IoT sistemidir.
 
-İlk prototipte **1 gerçek akıllı masa** (ESP32 + sensörler + NFC etiketi) kurulacak; **29 simüle masa** ile toplam 30 masalık bir kütüphane senaryosu gösterilecektir. Simülasyon verileri, gerçek sensör ölçümlerinden açıkça ayrı tutulacaktır.
+İlk prototipte **1 gerçek akıllı masa** (ESP32 + sensörler + QR kodi) kurulacak; **29 simüle masa** ile toplam 30 masalık bir kütüphane senaryosu gösterilecektir. Simülasyon verileri, gerçek sensör ölçümlerinden açıkça ayrı tutulacaktır.
 
 ## 🎯 Hedefler
 
 - Masaların insan varlığına göre **boş / dolu** durumlarını izlemek.
 - Sıcaklık, nem ve ışık seviyelerini ölçmek.
-- Öğrencilerin masadaki **NFC etiketini telefonla okutarak** ilgili masa sayfasına ulaşmasını sağlamak.
-- Kullanıcı doğrulamasından sonra masa için çalışma oturumu başlatmak ve sonlandırmak.
-- Öğrenci masadan ayrıldığında **30 dakikalık** süreyi takip ederek panelde uyarı oluşturmak.
+- Öğrencilerin masadaki **QR kodini telefonla okutarak** ilgili masa sayfasına ulaşmasını sağlamak.
+- Kullanıcı doğrulamasından sonra masa için ayrı bir check-in oturumu başlatmak ve sonlandırmak (yalnızca gerçek masa).
+- Öğrenci masadan ayrıldığında **30 dakikalık** süreyi takip ederek kullanıcı panelinde uyarı oluşturmak (push bildirimi değil).
 - Yönetici panelinde masa kullanım istatistiklerini ve ortam ölçümlerini görselleştirmek.
 - Gerçek IoT verileri ile simüle edilmiş cihaz verilerini birlikte destekleyen bir sistem tasarlamak.
 
@@ -29,7 +29,7 @@ SmartLibrary; kütüphane ve ortak çalışma alanlarındaki masaların doluluk 
 | Sıcaklık / nem | DHT22 (3 pinli modül) |
 | Işık | LDR fotodirenç + 10 kΩ direnç |
 | Masa durum ışığı | Ortak anot RGB LED + 220 Ω dirençler |
-| Telefon ile masa tanımlama | NTAG213 NFC etiketi (NDEF URL) |
+| Telefon ile masa tanımlama | NTAG213 QR kodi (NDEF URL) |
 | Gömülü yazılım | C/C++, Arduino IDE |
 | İletişim | Wi-Fi, HTTP, JSON |
 | Backend | Go (Golang), Gin Framework |
@@ -37,7 +37,7 @@ SmartLibrary; kütüphane ve ortak çalışma alanlarındaki masaların doluluk 
 | Frontend | React, TypeScript, Vite, Material UI |
 | Dokümantasyon | UML, Fritzing, Business Model Canvas |
 
-**Not:** NFC etiketi ESP32'ye bağlı değildir. Telefon etiketteki web bağlantısını açar; masa oturumu backend tarafından yönetilir.
+**Not:** QR kodi ESP32'ye bağlı değildir. Telefon etiketteki web bağlantısını açar; masa oturumu backend tarafından yönetilir.
 
 ## 🏗️ Sistem Mimarisi
 
@@ -54,7 +54,7 @@ SmartLibrary; kütüphane ve ortak çalışma alanlarındaki masaların doluluk 
                            v
     +---------------------------------------------+
     |               Go + Gin API                  |
-    |   Telemetri | Masalar | Oturumlar | Uyarılar|
+    |   Telemetri | Masalar | Girişler | Uyarılar |
     +----------------------+----------------------+
                            |
                            v
@@ -68,7 +68,7 @@ SmartLibrary; kütüphane ve ortak çalışma alanlarındaki masaların doluluk 
     |       Öğrenci paneli / Yönetici paneli      |
     +---------------------------------------------+
 
-    NFC etiketi (Masa 01) --[telefon URL açar]--> Web arayüzü
+    QR kodi (Masa 01) --[telefon URL açar]--> Web arayüzü
     29 sanal masa ---------[simüle telemetri]--> Go API
 ```
 
@@ -76,15 +76,15 @@ SmartLibrary; kütüphane ve ortak çalışma alanlarındaki masaların doluluk 
 
 1. ESP32, sensörlerden ölçüm alarak backend'e gönderir.
 2. Sistem masanın fiziksel doluluk durumunu belirler.
-3. Öğrenci NFC etiketini telefonuyla okutarak masanın web sayfasını açar.
-4. Öğrenci giriş yaptıktan ve uygun kontroller tamamlandıktan sonra masa oturumu oluşturulur.
+3. Öğrenci QR kodini telefonuyla okutarak masanın web sayfasını açar.
+4. Öğrenci giriş yaptıktan ve sensör en az 30 saniye varlık doğruladıktan sonra kullanıcı check-in'i oluşur; masa kırmızı olur.
 5. Sensör insan varlığının kaybolduğunu algıladığında geçici ayrılma durumu başlar.
-6. Ayrılma **30 dakika** sürerse kullanıcının panelinde uyarı oluşturulur.
+6. Ayrılma **30 dakika** sürerse aktif check-in sahibinin panelinde uyarı görünür.
 7. Yönetici, kullanım istatistiklerini ve ortam verilerini web panelinden inceler.
 
-> **Güvenlik sınırı:** Statik NFC bağlantısı kopyalanabilir. NFC okutma tek başına fiziksel konum veya kimlik kanıtı değildir. İlk sürümde hesap kontrolü ve sensör durumu birlikte değerlendirilecektir; kriptografik etiketler ve daha güçlü fiziksel doğrulama ileri aşama konularıdır.
+> **Güvenlik sınırı:** Statik QR bağlantısı kopyalanabilir. NFC okutma tek başına fiziksel konum veya kimlik kanıtı değildir. İlk sürümde hesap kontrolü ve sensör durumu birlikte değerlendirilecektir; kriptografik etiketler ve daha güçlü fiziksel doğrulama ileri aşama konularıdır.
 >
-> **Otomatik boşaltma:** İlk sürümde 30 dakika sonunda **uyarı** hedeflenir; masa otomatik serbest bırakılmayacaktır.
+> **Otomatik boşaltma:** Kullanıcı check-in'i 30 dakika sonunda otomatik kapatılmaz; panel içi uyarı gösterilir. Sensöre bağlı ayrı oturumun grace süresi 10 dakikadır. İkisi farklı kayıtlardır.
 
 ## 🗂️ Planlanan Proje Yapısı
 
@@ -109,7 +109,9 @@ Bu dizinler repodaki güncel yapıyı gösterir. Sensör telemetrisi ve simülat
 | `GET` | `/api/desks/:id/sessions` | Masanın sensörden türetilen oturumları |
 | `GET` | `/healthz` | Backend ve veritabanı sağlık kontrolü |
 | `GET` | `/api/analytics/usage` | Doluluk ve kullanım istatistiklerini getirmek |
-| — | NFC check-in / check-out / kullanıcı uyarıları | Henüz uygulanmadı; hedeflenen özellikler |
+| `POST` | `/api/auth/register`, `/api/auth/login` | Kullanıcı kaydı ve giriş |
+| `GET` | `/api/me/checkin` | Kişisel oturum ve 30 dk ayrılma uyarısı |
+| `POST` | `/api/desks/:id/checkin`, `/api/desks/:id/checkout` | Kimlikli masa girişi ve çıkışı |
 
 ### Örnek telemetri isteği
 
@@ -131,8 +133,17 @@ Bu JSON, **güncel backend API'siyle uyumludur**. Güncel ve eksiksiz sözleşme
 | --- | --- |
 | **1. Kişi – Donanım ve IoT** | ESP32 kurulumu, sensör bağlantıları, firmware, Wi-Fi veri gönderimi, Fritzing çizimi |
 | **2. Kişi – Backend ve Veritabanı** | Go + Gin API, PostgreSQL, oturum/doluluk algoritması, uyarılar, analitik |
-| **3. Kişi – Frontend** | React mobil/masaüstü arayüzü, NFC check-in sayfası, öğrenci/yönetici panelleri, grafikler |
+| **3. Kişi – Frontend** | React mobil/masaüstü arayüzü, QR check-in sayfası, öğrenci/yönetici panelleri, grafikler |
 | **Ortak** | Entegrasyon, test, UML, Business Model Canvas, rapor ve sunum |
+
+## ✅ 17 Aralık 2026 güncel durum
+
+- Gerçek ESP32 → Go API → PostgreSQL → React → iPhone veri akışı canlı testte çalışmıştır.
+- 1 gerçek masa, 29 simüle masa, durum makinesi, grafikler ve öneriler mevcuttur.
+- Kullanıcı şifreli hesapları, QR üzerinden erişilen sayfada check-in/out ve 30 dk panel uyarısı son sürüme eklenmiştir; **fiziksel uçtan uca yeniden test gereklidir**.
+- Kırmızı LED için kullanıcı check-in + sensör doğrulaması gerekir (`CHECKIN_REQUIRED=true`).
+- A-1 için demo QR ve IP değişirse QR üreten script: [QR mobil rehberi](docs/QR_VE_MOBIL_KURULUM.md).
+- Son kaynak incelemesi ve rapor: [teslim raporu](docs/RAPOR_TESLIM_2026-12-18.md).
 
 ## 🛠️ Geliştirme ve Kurulum Planı
 
@@ -146,24 +157,24 @@ Bu JSON, **güncel backend API'siyle uyumludur**. Güncel ve eksiksiz sözleşme
 4. `/api/telemetry` uç noktasını örnek JSON ile test et.
 5. React + Vite uygulamasını örnek masa verileriyle çalıştır.
 6. ESP32 → Backend → PostgreSQL → React uçtan uca entegrasyonunu tamamla.
-7. NTAG213 NFC etiketine masaya özel web bağlantısı yaz.
-8. Check-in, çalışma oturumu ve 30 dakikalık ayrılma uyarısını geliştir.
+7. NTAG213 QR kodine masaya özel web bağlantısı yaz.
+8. Check-in, çalışma oturumu ve 30 dakikalık panel uyarısını gerçek cihazla doğrula.
 9. 29 simüle masa, grafikler, mobil görünüm ve test senaryolarını ekle.
 
 ## ✅ Geliştirme Kontrol Listesi
 
-- [ ] ESP32 seri bağlantı testi
-- [ ] LD2410C varlık algılama
-- [ ] DHT22 sıcaklık ve nem okuma
-- [ ] LDR ışık okuma
-- [ ] RGB LED masa durum gösterimi
-- [ ] ESP32 Wi-Fi ve HTTP veri aktarımı
-- [ ] Go + Gin API ve PostgreSQL
-- [ ] React masa haritası ve mobil görünüm
-- [ ] Gerçek masa verisinin panelde gösterilmesi
-- [ ] NFC ile masa sayfasına erişim ve kullanıcı check-in
-- [ ] Çalışma oturumu takibi ve 30 dakika uyarısı
-- [ ] 29 sanal masa simülasyonu
+- [x] ESP32 seri bağlantı testi
+- [x] LD2410C varlık algılama
+- [x] DHT22 sıcaklık ve nem okuma
+- [x] LDR ışık okuma
+- [x] RGB LED masa durum gösterimi (ilk sürüm; yeni LED sürümü tekrar test edilmeli)
+- [x] ESP32 Wi-Fi ve HTTP veri aktarımı
+- [x] Go + Gin API ve PostgreSQL
+- [x] React masa haritası ve mobil görünüm
+- [x] Gerçek masa verisinin panelde gösterilmesi
+- [ ] QR ile masa sayfasına erişim ve kullanıcı check-in (kod var, fiziksel test bekleniyor)
+- [ ] Kullanıcı oturumu ve 30 dakika panel uyarısının canlı kabul testi
+- [x] 29 sanal masa simülasyonu
 - [ ] Testler, UML, Fritzing ve rapor
 
 ## 🧪 Test Senaryoları
@@ -171,7 +182,7 @@ Bu JSON, **güncel backend API'siyle uyumludur**. Güncel ve eksiksiz sözleşme
 - İnsan sensörün önüne geçtiğinde masa durumu doğru değişiyor mu?
 - Kullanıcı kısa süreli ayrıldığında yanlışlıkla yeni oturum açılıyor mu?
 - Sensör bağlantısı kesildiğinde masa durumu güvenli biçimde **bilinmiyor** olarak ele alınıyor mu?
-- NFC etiketi iPhone ve Android üzerinden masanın doğru sayfasını açıyor mu?
+- QR kodi iPhone ve Android üzerinden masanın doğru sayfasını açıyor mu?
 - Aynı masada eşzamanlı iki aktif oturum engelleniyor mu?
 - 30 dakikalık ayrılma kuralı kısa test süresiyle simüle edilip doğrulanabiliyor mu?
 - Gerçek ve simüle telemetri verileri birbirinden ayırt edilebiliyor mu?
@@ -188,4 +199,4 @@ Planlanan raporda UML diyagramları, Fritzing devre şeması, Business Model Can
 
 ---
 
-**Durum:** 🚧 Aktif geliştirme — BSM 313 dönem projesi.
+**Durum:** Çalışan prototip ve teslim hazırlığı; yeni check-in/QR sürümü için fiziksel kabul testi gereklidir.
