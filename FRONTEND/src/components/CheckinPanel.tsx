@@ -25,7 +25,7 @@ export default function CheckinPanel({ desk }: { desk: Desk }) {
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
 
-  const { data: session, isLoading } = useQuery({
+  const { data: session, isLoading, isError: sessionError } = useQuery({
     queryKey: ['user', 'checkin', token],
     enabled: !!token && !USE_MOCK,
     queryFn: () => authRequest<PersonalCheckin | null>('/api/me/checkin', 'GET', undefined, token),
@@ -53,9 +53,12 @@ export default function CheckinPanel({ desk }: { desk: Desk }) {
   }
 
   async function signOut() {
-    await authRequest<void>('/api/auth/logout', 'POST', undefined, token)
-    sessionStorage.removeItem(AUTH_KEY)
-    setToken(''); setMessage('Çıkış yapıldı.')
+    // Expired bearer token: local sign-out must still work.
+    try { await authRequest<void>('/api/auth/logout', 'POST', undefined, token) }
+    finally {
+      sessionStorage.removeItem(AUTH_KEY)
+      setToken(''); setMessage('Çıkış yapıldı.')
+    }
   }
 
   async function checkIn() {
@@ -71,7 +74,8 @@ export default function CheckinPanel({ desk }: { desk: Desk }) {
   if (USE_MOCK) return <Alert severity="info" sx={{ mt: 3 }}>Check-in yalnızca gerçek Go backend ile kullanılabilir.</Alert>
   if (desk.is_simulated) return <Alert severity="info" sx={{ mt: 3 }}>Bu masa simüle ediliyor. Kimlikli check-in yalnızca gerçek A-1 masasında etkindir.</Alert>
 
-  const canCheckIn = desk.presence && desk.status === 'occupied' && desk.display_status !== 'offline'
+  const canCheckIn = desk.presence && desk.status === 'occupied' &&
+    desk.display_status !== 'offline' && !desk.checkin_active
   const mine = session?.desk_id === desk.id
 
   return (
@@ -102,6 +106,9 @@ export default function CheckinPanel({ desk }: { desk: Desk }) {
         ) : (
           <>
             {isLoading && <CircularProgress size={22} />}
+            {sessionError && <Alert severity="warning">
+              Oturum doğrulanamadı. Hesaptan çıkıp tekrar giriş yapabilirsiniz.
+            </Alert>}
             {session && (
               <Alert severity={session.absence_warning ? 'warning' : 'success'}>
                 {session.absence_warning
@@ -114,11 +121,15 @@ export default function CheckinPanel({ desk }: { desk: Desk }) {
             {session && !mine && (
               <Alert severity="info">Önce Masa {session.desk_number} üzerindeki mevcut oturumunuzu sonlandırın.</Alert>
             )}
-            {!session && !canCheckIn && (
-              <Alert severity="info">Yeni check-in için bu gerçek masanın 30 saniyelik sensör onayı tamamlanmalıdır.</Alert>
+            {!session && !canCheckIn && !sessionError && (
+              <Alert severity="info">
+                {desk.checkin_active
+                  ? 'Bu masada başka bir kullanıcının aktif girişi var.'
+                  : 'Yeni check-in için bu gerçek masanın 30 saniyelik sensör onayı tamamlanmalıdır.'}
+              </Alert>
             )}
             {!session && (
-              <Button variant="contained" color="success" disabled={busy || !canCheckIn} onClick={() => void action(checkIn)}>
+              <Button variant="contained" color="success" disabled={busy || !canCheckIn || sessionError} onClick={() => void action(checkIn)}>
                 Masayı kullanmaya başla
               </Button>
             )}
