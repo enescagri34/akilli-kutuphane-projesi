@@ -18,6 +18,7 @@ import (
 	"smartlibrary/internal/config"
 	"smartlibrary/internal/database"
 	"smartlibrary/internal/desk"
+	"smartlibrary/internal/checkin"
 	"smartlibrary/internal/simulator"
 )
 
@@ -85,6 +86,9 @@ func run() error {
 		Analytics:    analytics.NewService(pool, cfg.Location),
 		Location:     cfg.Location,
 		DeviceAPIKey: cfg.DeviceAPIKey,
+		Checkins: checkin.New(pool, cfg.StaleAfter, cfg.WarningAfter),
+		CheckinRequired: cfg.CheckinRequired,
+		OfflineAfter: cfg.StaleAfter,
 		Now:          time.Now,
 	}
 	srv := &http.Server{

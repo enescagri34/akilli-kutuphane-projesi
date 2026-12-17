@@ -9,9 +9,10 @@ function desk(id: number, display_status: DeskDisplayStatus, overrides: Partial<
     id,
     zone: id < 4 ? 'A' : 'B',
     desk_number: `A-${id}`,
-    status: display_status === 'pending' ? 'empty' : display_status,
+    status: display_status === 'pending' || display_status === 'offline' ? 'empty' : display_status,
     display_status,
     is_simulated: id !== 1,
+    checkin_active: display_status === 'occupied',
     presence: display_status === 'pending' || display_status === 'occupied',
     temperature: 23,
     humidity: 50,
@@ -22,11 +23,11 @@ function desk(id: number, display_status: DeskDisplayStatus, overrides: Partial<
 }
 
 test('unavailable includes pending, occupied and grace without calling pending occupied', () => {
-  const desks = [desk(1, 'empty'), desk(2, 'pending'), desk(3, 'occupied'), desk(4, 'grace')]
+  const desks = [desk(1, 'empty'), desk(2, 'pending'), desk(3, 'occupied'), desk(4, 'grace'), desk(5, 'offline')]
   const stats = countDesks(desks)
   assert.deepEqual(stats, {
-    total: 4, empty: 1, pending: 1, occupied: 1, grace: 1,
-    unavailable: 3, unavailableRate: 75,
+    total: 5, empty: 1, pending: 1, occupied: 1, grace: 1, offline: 1,
+    unavailable: 4, unavailableRate: 80,
   })
   assert.equal(isDeskAvailable(desks[0]), true)
   for (const d of desks.slice(1)) assert.equal(isDeskAvailable(d), false)
@@ -45,7 +46,7 @@ test('pending is omitted from recommendations and contributes to zone occupancy'
 
 test('empty results and never-measured desks are handled safely', () => {
   assert.deepEqual(countDesks([]), {
-    total: 0, empty: 0, pending: 0, occupied: 0, grace: 0,
+    total: 0, empty: 0, pending: 0, occupied: 0, grace: 0, offline: 0,
     unavailable: 0, unavailableRate: 0,
   })
   assert.equal(rankDesks([desk(1, 'empty', { temperature: null })]).length, 0)

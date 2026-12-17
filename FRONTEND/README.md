@@ -36,11 +36,18 @@ npm run build
 npm run lint
 ```
 
-## Henüz tamamlanmayan modüller
+## Yeni mobil işlevler
 
-NFC etiketinden başlatılan kullanıcı doğrulamalı check-in/check-out ve
-30 dakikalık ayrılma uyarıları **henüz uygulanmadı**. Gösterilen çalışma
-oturumları şu anda sensör varlığına bağlı backend oturumlarıdır.
+- Basılı QR koddan `/masa/1` sayfası açılır. IP değişirse
+  `tools/generate_qr.py` ile QR'ı yeniden üretin.
+- Öğrenci kayıt/giriş işlemleri, check-in/checkout, 30 dakikalık ayrılma
+  **panel uyarısı** uygulamada bulunur. Kullanıcı oturumları sensörden
+  türetilen otomatik oturumlardan ayrıdır.
+- PWA manifest ve service worker sadece güvenli bağlamda etkinleşir;
+  HTTP LAN'da tam PWA garantisi yoktur.
+- Check-in ve LED renk geçişlerinin son fiziksel kabul testi gerekir.
+- Yönetici paneli demoda herkese açıktır; HTTPS/rol yönetimi/rate limiting
+  internet üzerinden kullanılmadan önce zorunlu geliştirmelerdir.
 
 ## Masa renkleri ve uygunluk
 
@@ -52,11 +59,12 @@ detay API'si ayrıca `display_status` döndürür:
   Kullanıcı girişi yapıldığı anlamına **gelmez**.
 - 🔴 `occupied`: 30 sn varlık doğrulandı.
 - 🟡 `grace`: kişi kısa süreli ayrıldı, masa hâlâ kullanılamaz.
+- ⚫ `offline`: uzun süre veri alınmıyor, masa güvenlik için önerilmez.
 
 Öğrenci haritası, detay sayfası, öneri sistemi ve yönetici/öğrenci
 sayaçları aynı `display_status` değerini kullanır. Sadece `empty`
 masalar önerilir. `is_simulated` alanı gerçek ESP32 ve simülasyonu
-ayırt etmek için gösterilir. Geçici sensör doğrulaması, kimlik doğrulamalı
-QR check-in değildir.
+ayırt etmek için gösterilir. `CHECKIN_REQUIRED=true` ile gerçek masada
+sarıdan kırmızıya geçmek için sensör + kullanıcı check-in'i gereklidir.
 
 Geliştirme testleri: `npm test`, `npm run build`, `npm run lint`.

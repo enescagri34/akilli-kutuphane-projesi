@@ -23,6 +23,7 @@ export function useDesks() {
 export function useDesk(id: number) {
   return useQuery({
     queryKey: ['desks', id],
+    enabled: Number.isInteger(id) && id > 0,
     queryFn: async () => {
       if (!USE_MOCK) return getJson<Desk>(`/api/desks/${id}`)
       const desk = findMockDesk(id)
@@ -37,10 +38,12 @@ export function useDesk(id: number) {
 export function useDeskSessions(id: number) {
   return useQuery({
     queryKey: ['desks', id, 'sessions'],
+    enabled: Number.isInteger(id) && id > 0,
     queryFn: async () => {
       if (!USE_MOCK) return getJson<StudySession[]>(`/api/desks/${id}/sessions`)
       const desk = findMockDesk(id)
       return desk ? getMockSessions(desk) : []
     },
+    refetchInterval: 10_000,
   })
 }

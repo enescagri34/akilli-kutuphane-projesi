@@ -15,6 +15,7 @@ import (
 
 	"smartlibrary/internal/analytics"
 	"smartlibrary/internal/desk"
+	"smartlibrary/internal/checkin"
 )
 
 // DeskService ve AnalyticsService, handler'ların veritabanı olmadan test edilebilmesi için arayüzdür.
@@ -35,6 +36,9 @@ type Handler struct {
 	Analytics    AnalyticsService
 	Location     *time.Location
 	DeviceAPIKey string
+	Checkins *checkin.Service
+	CheckinRequired bool
+	OfflineAfter time.Duration
 	Now          func() time.Time
 }
 
@@ -50,6 +54,7 @@ func (h *Handler) Router() *gin.Engine {
 	api.GET("/desks/:id", h.getDesk)
 	api.GET("/desks/:id/sessions", h.deskSessions)
 	api.GET("/analytics/usage", h.usage)
+	h.initAuth(api)
 
 	r.NoRoute(func(c *gin.Context) { fail(c, http.StatusNotFound, "bulunamadı") })
 	return r
@@ -62,8 +67,9 @@ type deskJSON struct {
 	Zone        string      `json:"zone"`
 	DeskNumber  string      `json:"desk_number"`
 	Status        desk.Status `json:"status"`
-	DisplayStatus string    `json:"display_status"` // Onay bekleme (pending) UI'da ayri gosterilir.
+	DisplayStatus string    `json:"display_status"` // pending veya offline da olabilir.
 	IsSimulated  bool      `json:"is_simulated"`
+	CheckinActive bool `json:"checkin_active"`
 	Presence      bool      `json:"presence"`
 	Temperature *float64    `json:"temperature"` // hiç ölçüm yoksa null
 	Humidity    *float64    `json:"humidity"`
@@ -98,10 +104,22 @@ func displayStatus(d desk.Desk) string {
 	return string(d.Status)
 }
 
-func toDeskJSON(d desk.Desk) deskJSON {
+func (h *Handler) effectiveStatus(d desk.Desk) string {
+	threshold := h.OfflineAfter
+	if threshold <= 0 { threshold = 2 * time.Minute }
+	if d.LastSeen == nil || h.Now().Sub(*d.LastSeen) > threshold { return "offline" }
+	if h.CheckinRequired && !d.IsSimulated {
+		if d.HasActiveCheckin && d.Status == desk.StatusEmpty { return "grace" }
+		if d.Status == desk.StatusOccupied && !d.HasActiveCheckin { return "pending" }
+	}
+	return displayStatus(d)
+}
+
+func (h *Handler) toDeskJSON(d desk.Desk) deskJSON {
 	out := deskJSON{
 		ID: d.ID, Zone: d.Zone, DeskNumber: d.DeskNumber, Status: d.Status,
-		DisplayStatus: displayStatus(d), IsSimulated: d.IsSimulated, Presence: d.Presence,
+		DisplayStatus: h.effectiveStatus(d), IsSimulated: d.IsSimulated,
+		CheckinActive: d.HasActiveCheckin, Presence: d.Presence,
 		Temperature: d.Temperature, Humidity: d.Humidity, LightRaw: d.LightRaw,
 	}
 	if d.LastSeen != nil {
@@ -178,7 +196,7 @@ func (h *Handler) listDesks(c *gin.Context) {
 	}
 	out := make([]deskJSON, len(desks))
 	for i, d := range desks {
-		out[i] = toDeskJSON(d)
+		out[i] = h.toDeskJSON(d)
 	}
 	c.JSON(http.StatusOK, out)
 }
@@ -197,7 +215,7 @@ func (h *Handler) getDesk(c *gin.Context) {
 		internal(c, err)
 		return
 	}
-	c.JSON(http.StatusOK, toDeskJSON(d))
+	c.JSON(http.StatusOK, h.toDeskJSON(d))
 }
 
 // deskSessions masanın bugünkü oturumlarını (bugün devam etmiş olanlar) en yenisi önce döndürür.

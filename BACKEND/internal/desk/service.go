@@ -32,6 +32,7 @@ type Desk struct {
 	Zone        string
 	DeskNumber  string
 	IsSimulated bool
+	HasActiveCheckin bool
 	Status      Status
 	Presence    bool
 	Temperature *float64
@@ -91,14 +92,20 @@ func (s *Service) Ingest(ctx context.Context, r Reading, simulated bool) error {
 		}
 
 		st, events := ApplyTelemetry(st, r.Presence, now, s.rules)
-		return saveState(ctx, tx, r.DeskID, isSim, st, events)
+		if err := saveState(ctx, tx, r.DeskID, isSim, st, events); err != nil { return err }
+		_, err = tx.Exec(ctx, `UPDATE user_checkins
+		 SET absent_since = CASE WHEN $2 THEN NULL ELSE COALESCE(absent_since, $3) END
+		 WHERE desk_id=$1 AND ended_at IS NULL`, r.DeskID, r.Presence, now)
+		return err
 	})
 }
 
 // Tick veri gelmese de zaman aşımlarını (30 sn doğrulama, 10 dk bekleme, kesilen veri)
 // işler. Arka planda periyodik olarak çağrılır.
 func (s *Service) Tick(ctx context.Context) error {
-	rows, err := s.pool.Query(ctx, `SELECT id FROM desks WHERE status <> 'empty' OR presence ORDER BY id`)
+	rows, err := s.pool.Query(ctx, `SELECT id FROM desks WHERE status <> 'empty' OR presence
+		 OR EXISTS (SELECT 1 FROM user_checkins c WHERE c.desk_id=desks.id AND c.ended_at IS NULL)
+		 ORDER BY id`)
 	if err != nil {
 		return err
 	}
@@ -113,7 +120,14 @@ func (s *Service) Tick(ctx context.Context) error {
 			if err != nil {
 				return err
 			}
-			next, events := Evaluate(st, s.now(), s.rules)
+			now := s.now()
+			if st.LastSeen == nil || now.Sub(*st.LastSeen) > s.rules.StaleAfter {
+				absent := now
+				if st.LastSeen != nil { absent = *st.LastSeen }
+				if _, err := tx.Exec(ctx, `UPDATE user_checkins SET absent_since=COALESCE(absent_since,$2)
+				 WHERE desk_id=$1 AND ended_at IS NULL`, id, absent); err != nil { return err }
+			}
+			next, events := Evaluate(st, now, s.rules)
 			// Durum aynı kalsa bile stale verinin presence=true kalmasını engelle.
 			if next.Status == st.Status && next.Presence == st.Presence && len(events) == 0 {
 				return nil
@@ -165,17 +179,19 @@ func saveState(ctx context.Context, tx pgx.Tx, id int, isSim bool, st State, eve
 	return err
 }
 
-const deskColumns = `id, zone, desk_number, is_simulated, status, presence, temperature, humidity, light_raw, last_seen`
+const deskColumns = `d.id, d.zone, d.desk_number, d.is_simulated, d.status, d.presence,
+ d.temperature, d.humidity, d.light_raw, d.last_seen,
+ EXISTS (SELECT 1 FROM user_checkins c WHERE c.desk_id=d.id AND c.ended_at IS NULL)`
 
 func scanDesk(row pgx.CollectableRow) (Desk, error) {
 	var d Desk
 	err := row.Scan(&d.ID, &d.Zone, &d.DeskNumber, &d.IsSimulated, &d.Status, &d.Presence,
-		&d.Temperature, &d.Humidity, &d.LightRaw, &d.LastSeen)
+		&d.Temperature, &d.Humidity, &d.LightRaw, &d.LastSeen, &d.HasActiveCheckin)
 	return d, err
 }
 
 func (s *Service) List(ctx context.Context) ([]Desk, error) {
-	rows, err := s.pool.Query(ctx, `SELECT `+deskColumns+` FROM desks ORDER BY id`)
+	rows, err := s.pool.Query(ctx, `SELECT `+deskColumns+` FROM desks d ORDER BY d.id`)
 	if err != nil {
 		return nil, err
 	}
@@ -183,7 +199,7 @@ func (s *Service) List(ctx context.Context) ([]Desk, error) {
 }
 
 func (s *Service) Get(ctx context.Context, id int) (Desk, error) {
-	rows, err := s.pool.Query(ctx, `SELECT `+deskColumns+` FROM desks WHERE id = $1`, id)
+	rows, err := s.pool.Query(ctx, `SELECT `+deskColumns+` FROM desks d WHERE d.id = $1`, id)
 	if err != nil {
 		return Desk{}, err
 	}

@@ -4,6 +4,7 @@ import Box from '@mui/material/Box'
 import Button from '@mui/material/Button'
 import Chip from '@mui/material/Chip'
 import Paper from '@mui/material/Paper'
+import TextField from '@mui/material/TextField'
 import Typography from '@mui/material/Typography'
 import Alert from '@mui/material/Alert'
 import CircularProgress from '@mui/material/CircularProgress'
@@ -20,6 +21,7 @@ import LightModeIcon from '@mui/icons-material/LightMode'
 import { useDesk, useDeskSessions } from '../api/desks'
 import { getScoreParts, getStudyScore, hasMeasurements } from '../utils/score'
 import { DISPLAY_STATUS_INFO } from '../utils/deskAvailability'
+import CheckinPanel from '../components/CheckinPanel'
 
 const formatTime = (iso: string | null) =>
   iso ? new Date(iso).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' }) : '—'
@@ -79,6 +81,8 @@ export default function DeskDetailPage() {
   const parts = getScoreParts(desk)
   const score = hasMeasurements(desk) ? getStudyScore(desk) : null
   const totalMinutes = sessions.reduce((sum, s) => sum + s.duration_minutes, 0)
+  const qrLink = new URL(`/masa/${desk.id}`, window.location.origin).toString()
+  const showDemoQr = desk.id === 1 && window.location.host === '172.20.10.3:5173'
 
   return (
     <>
@@ -95,8 +99,9 @@ export default function DeskDetailPage() {
 
       {desk.display_status === 'pending' && (
         <Alert severity="warning" sx={{ mb: 2 }}>
-          Sensör kişi algıladı. Masa henüz boş sayılmaz; yaklaşık 30 saniyelik doluluk doğrulaması bekleniyor.
-          Bu durum kullanıcı hesabıyla giriş yapıldığı anlamına gelmez.
+          {desk.status === 'occupied'
+            ? 'Sensör doluluğu doğrulandı; kırmızıya geçmek için QR üzerinden kullanıcı check-in işlemi bekleniyor.'
+            : 'Sensör kişi algıladı. Yaklaşık 30 saniyelik fiziksel doluluk doğrulaması bekleniyor.'}
         </Alert>
       )}
 
@@ -124,7 +129,28 @@ export default function DeskDetailPage() {
         <SensorCard icon={<LightModeIcon />} label="Işık (ham değer)" value={displayValue(desk.light_raw)} score={desk.light_raw === null ? null : parts.light} />
       </Box>
 
-      <Paper sx={{ p: 3 }}>
+      <Paper sx={{ p: 3, mb: 3 }}>
+        <Typography variant="h6" gutterBottom>Masa bağlantısı (QR)</Typography>
+        <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
+          Yazdırılacak QR kod bu adrese yönlendirir. IP adresi değişirse QR'ı yeniden üretin.
+        </Typography>
+        <TextField fullWidth size="small" value={qrLink}
+          slotProps={{ htmlInput: { readOnly: true, onFocus: (event: { target: HTMLInputElement }) => event.target.select() } }}
+        />
+        {showDemoQr && (
+          <Box component="img" src="/qr/masa-1-demo.svg"
+            alt="SmartLibrary A-1 masa detayına yönlendiren QR kod"
+            sx={{ width: 210, height: 210, display: 'block', mt: 2, border: 1, borderColor: 'divider' }} />
+        )}
+        {!showDemoQr && <Alert severity="info" sx={{ mt: 1 }}>
+          Hazır demo QR'ı yalnızca 172.20.10.3:5173 adresini gösterir.
+          Bu ağ için QR kodu tools/generate_qr.py ile yeniden üretin.
+        </Alert>}
+      </Paper>
+
+      <CheckinPanel desk={desk} />
+
+      <Paper sx={{ p: 3, mt: 3 }}>
         <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 1, flexWrap: 'wrap', gap: 1 }}>
           <Typography variant="h6">Bugünkü çalışma oturumları</Typography>
           <Typography color="text.secondary">Toplam kullanım: {formatDuration(totalMinutes)}</Typography>

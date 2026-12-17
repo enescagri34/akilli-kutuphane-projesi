@@ -19,6 +19,8 @@ type Config struct {
 	TickInterval  time.Duration // zaman aşımlarını kontrol eden döngünün aralığı
 
 	DeviceAPIKey string // boş değilse POST /api/desks/telemetry için X-Device-Key zorunlu
+	CheckinRequired bool // gerçek masada kırmızı onay için giriş gerekir
+	WarningAfter time.Duration // kullanıcı panelinde ayrılma uyarısı
 
 	SimulatorEnabled  bool
 	SimulatorInterval time.Duration
@@ -47,6 +49,7 @@ func Load() (Config, error) {
 		{&c.StaleAfter, "STALE_AFTER", "2m"},
 		{&c.TickInterval, "TICK_INTERVAL", "5s"},
 		{&c.SimulatorInterval, "SIMULATOR_INTERVAL", "10s"},
+		{&c.WarningAfter, "WARNING_AFTER", "30m"},
 	}
 	for _, d := range durations {
 		if *d.dst, err = time.ParseDuration(getenv(d.key, d.def)); err != nil {
@@ -57,6 +60,9 @@ func Load() (Config, error) {
 		}
 	}
 
+	if c.CheckinRequired, err = strconv.ParseBool(getenv("CHECKIN_REQUIRED", "true")); err != nil {
+		return c, fmt.Errorf("CHECKIN_REQUIRED: %w", err)
+	}
 	if c.SimulatorEnabled, err = strconv.ParseBool(getenv("SIMULATOR_ENABLED", "true")); err != nil {
 		return c, fmt.Errorf("SIMULATOR_ENABLED: %w", err)
 	}

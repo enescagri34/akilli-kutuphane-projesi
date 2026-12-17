@@ -38,8 +38,13 @@ export default function StudentPage() {
         <StatCard label="Dolu masa" value={counts.occupied} color="error.main" />
         <StatCard label="Onay bekleyen" value={counts.pending} color="warning.main" />
         <StatCard label="Kısa süreli ayrılan" value={counts.grace} color="warning.main" />
+        <StatCard label="Veri alınamayan" value={counts.offline} color="text.secondary" />
         <StatCard label="Kullanılamayan (%)" value={`%${counts.unavailableRate}`} />
       </Box>
+
+      {counts.offline > 0 && <Alert severity="warning" sx={{ mb: 2 }}>
+        {counts.offline} masadan güncel sensör verisi alınmıyor; güvenlik için boş olarak gösterilmiyor.
+      </Alert>}
 
       <Typography variant="h6" sx={{ mb: 2 }}>
         Senin için önerilen masalar

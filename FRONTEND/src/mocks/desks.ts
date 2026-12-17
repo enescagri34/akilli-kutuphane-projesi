@@ -30,7 +30,8 @@ function createDesks(): Desk[] {
       list.push({
         id: id++,
         display_status: viewStatus(status, presence),
-        is_simulated: true,
+        is_simulated: id !== 2,
+        checkin_active: false,
         zone,
         desk_number: `${zone}-${n}`,
         status,
@@ -58,6 +59,7 @@ export function getMockDesks(): Desk[] {
       ...desk,
       status,
       presence,
+      checkin_active: false,
       display_status: viewStatus(status, presence),
       temperature: round1((desk.temperature ?? 23) + rand(-0.2, 0.2)),
       humidity: Math.round((desk.humidity ?? 48) + rand(-1, 1)),

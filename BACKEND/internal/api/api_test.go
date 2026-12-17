@@ -255,3 +255,49 @@ func TestPendingStateInListAndDetail(t *testing.T) {
 		}
 	}
 }
+
+func TestOfflineDeskDoesNotAppearAvailable(t *testing.T) {
+ h, f := newTestHandler("")
+ h.OfflineAfter = 2 * time.Minute
+ d := f.desks[1]
+ old := now.Add(-3 * time.Minute)
+ d.LastSeen = &old
+ d.Status = desk.StatusEmpty
+ d.Presence = false
+ f.desks[1] = d
+ w := do(h, "GET", "/api/desks/1", "")
+ var got deskJSON
+ if err := json.Unmarshal(w.Body.Bytes(), &got); err != nil {t.Fatal(err)}
+ if got.DisplayStatus != "offline" {t.Fatalf("stale desk: %s", w.Body)}
+ d.LastSeen = nil
+ f.desks[1] = d
+ w = do(h, "GET", "/api/desks/1", "")
+ if err := json.Unmarshal(w.Body.Bytes(), &got); err != nil {t.Fatal(err)}
+ if got.DisplayStatus != "offline" {t.Fatalf("never seen: %s",w.Body)}
+}
+
+func TestCheckinRequiredDoesNotConfuseSensorAndUser(t *testing.T){
+ h, f:=newTestHandler("")
+ h.CheckinRequired = true
+ d := f.desks[1]
+ d.Status = desk.StatusOccupied
+ d.HasActiveCheckin = false
+ f.desks[1] = d
+ w := do(h, "GET", "/api/desks/1", "")
+ var got deskJSON
+ if err:=json.Unmarshal(w.Body.Bytes(),&got);err!=nil{t.Fatal(err)}
+ if got.DisplayStatus!="pending" || got.Status!="occupied" || got.CheckinActive {
+  t.Fatalf("occupied sensor, pending user: %s",w.Body)
+ }
+ d.HasActiveCheckin = true
+ f.desks[1]=d
+ w=do(h,"GET","/api/desks/1","")
+ if err:=json.Unmarshal(w.Body.Bytes(),&got);err!=nil{t.Fatal(err)}
+ if got.DisplayStatus!="occupied" || !got.CheckinActive {t.Fatalf("confirmed user: %s",w.Body)}
+ d.Status=desk.StatusEmpty
+ d.Presence=false
+ f.desks[1]=d
+ w=do(h,"GET","/api/desks/1","")
+ if err:=json.Unmarshal(w.Body.Bytes(),&got);err!=nil{t.Fatal(err)}
+ if got.DisplayStatus!="grace" {t.Fatalf("reserved desk must not look empty: %s",w.Body)}
+}

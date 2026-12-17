@@ -55,11 +55,10 @@ void updateLed() {
   // Ortak anot RGB: LOW = renk acik.
   // Bos masa: radar yok + backend empty => YESIL.
   // Yeni gelen kisi: radar var + backend empty => SARI (30 sn onay bekliyor).
-  // Onaylanmis kullanim ya da grace'den donus: radar var + backend
-  // occupied/grace => KIRMIZI.
+  // Yalnizca backend'de kullanici + sensor onayli occupied => KIRMIZI.
   // Ayrilan kisi veya baglanti belirsizligi: => SARI (musait degil).
   const bool approvedPresence = deskOccupied &&
-      (backendStatus == BackendStatus::Occupied || backendStatus == BackendStatus::Grace);
+      (backendStatus == BackendStatus::Occupied);
   const bool confirmedEmpty = !deskOccupied && backendStatus == BackendStatus::Empty;
   const bool yellow = !approvedPresence && !confirmedEmpty;
 
@@ -112,10 +111,11 @@ String telemetryJson() {
   return body;
 }
 
-// GET /api/desks/1 JSON'undan sadece "status" string alanini okur.
+// GET /api/desks/1 JSON'undan "display_status" alanini okur.
+// Bu alan kullanici check-in onayini da icerir: pending/offline -> sari.
 // Kendi Go backend'imizin sabit JSON semasini kullanir; ek kutuphane gerekmez.
 bool parseBackendStatus(const String& json, BackendStatus& result) {
-  const int key = json.indexOf("\"status\"");
+  const int key = json.indexOf("\"display_status\"");
   if (key < 0) return false;
   const int colon = json.indexOf(':', key + 8);
   if (colon < 0) return false;
@@ -127,7 +127,8 @@ bool parseBackendStatus(const String& json, BackendStatus& result) {
   const String status = json.substring(firstQuote + 1, lastQuote);
   if (status == "empty") result = BackendStatus::Empty;
   else if (status == "occupied") result = BackendStatus::Occupied;
-  else if (status == "grace") result = BackendStatus::Grace;
+  else if (status == "grace" || status == "pending") result = BackendStatus::Grace;
+  else if (status == "offline") result = BackendStatus::Unknown;
   else return false;
   return true;
 }
@@ -163,7 +164,7 @@ void syncBackendStatus() {
       lastStatusSync = millis();
       updateLed();
     } else {
-      Serial.println("HATA: API JSON'unda gecerli status yok");
+      Serial.println("HATA: API JSON'unda gecerli display_status yok");
     }
   } else {
     Serial.printf("GET /api/desks/1 -> HTTP %d\n", code);
