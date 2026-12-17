@@ -34,7 +34,9 @@ RGB LED'i senkronize eder. Yeni kütüphane veya `secrets.h` ayarı gerektirmez.
   **sarı** gösterir. Backend'de `OCCUPY_CONFIRM=30s` dolunca `occupied`
   olur ve bir sonraki durum okumasında LED **kırmızıya** geçer.
 - Kişi ayrılınca `GRACE_PERIOD=10m` boyunca masa **sarı** kalır;
-  mevcut oturum sürerken geri gelirse LED **kırmızı**, süre dolarsa **yeşil** olur.
+  check-in sürüyorsa geri gelince LED **kırmızı** olur. Sensörün 10 dakika
+  sonunda boşalması kullanıcı check-in'ini otomatik kapatmaz; ancak
+  checkout yapıldıktan sonra masa boşsa **yeşil** olur.
 - Sarı renk iki tür beklemeyi gösterir: **30 sn sensör onayı** veya
   **QR üzerinden kullanıcı check-in onayı**. Kimlikli check-in ayrı API ile
   yapılır, QR URL'si tek başına kimlik/fiziksel konum kanıtı değildir.
@@ -108,8 +110,9 @@ satırlar gösterir. Firmware'in güncel kodunu test etmek için, PR merge
 edildikten sonra son sürümü ESP32'ye **yeniden yüklemek gerekir**.
 Çalışan backend API'sinde değişiklik yoktur.
 
-**Önemli:** Bu test LED / doluluk senkronizasyonunu doğrular. QR, PWA veya
-kullanıcı check-in işlevi bu değişikliğin kapsamı dışındadır.
+**Önemli:** QR ile kullanıcı check-in işlevi ayrı Go/React modülündedir.
+Bu LED testinin kabulü için QR girişinin de başarıyla tamamlanması gerekir.
+PWA kurulumu, LED testinden ayrı değerlendirilir.
 
 **HTTP güvenliği:** Bu örnek yalnızca güvenilir yerel ağda kullanılmalıdır.
 İnternet erişimi açmadan önce HTTPS/TLS veya güvenli bir ağ geçidi
