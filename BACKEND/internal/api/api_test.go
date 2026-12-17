@@ -142,12 +142,13 @@ func TestDeskJSONShape(t *testing.T) {
 	if err := json.Unmarshal(w.Body.Bytes(), &got); err != nil {
 		t.Fatal(err)
 	}
-	for _, k := range []string{"id", "zone", "desk_number", "status", "presence", "temperature", "humidity", "light_raw", "last_seen"} {
+	for _, k := range []string{"id", "zone", "desk_number", "status", "display_status", "is_simulated", "presence", "temperature", "humidity", "light_raw", "last_seen"} {
 		if _, ok := got[k]; !ok {
 			t.Errorf("%q alanı yok: %s", k, w.Body)
 		}
 	}
-	if got["status"] != "occupied" || got["last_seen"] != "2026-12-09T14:29:00Z" || got["humidity"] != nil {
+	if got["status"] != "occupied" || got["display_status"] != "occupied" || got["is_simulated"] != false ||
+		got["last_seen"] != "2026-12-09T14:29:00Z" || got["humidity"] != nil {
 		t.Errorf("gövde = %s", w.Body)
 	}
 }
@@ -199,6 +200,58 @@ func TestUsageShape(t *testing.T) {
 	for _, k := range []string{"summary", "hourly", "zones", "weekly"} {
 		if _, ok := got[k]; !ok {
 			t.Errorf("%q yok", k)
+		}
+	}
+}
+
+func TestDisplayStatus(t *testing.T) {
+	cases := []struct {
+		name     string
+		status   desk.Status
+		presence bool
+		want     string
+	}{
+		{"bos", desk.StatusEmpty, false, "empty"},
+		{"yeni oturdu / onay bekliyor", desk.StatusEmpty, true, "pending"},
+		{"onaylandi", desk.StatusOccupied, true, "occupied"},
+		{"ayrilma", desk.StatusGrace, false, "grace"},
+		{"geri donus", desk.StatusGrace, true, "grace"}, // Firmware radari gormesiyle kirmizi yakar.
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			got := displayStatus(desk.Desk{Status: tc.status, Presence: tc.presence})
+			if got != tc.want {
+				t.Fatalf("displayStatus = %q, beklenen %q", got, tc.want)
+			}
+		})
+	}
+}
+
+func TestPendingStateInListAndDetail(t *testing.T) {
+	h, desks := newTestHandler("")
+	d := desks.desks[1]
+	d.Status = desk.StatusEmpty
+	d.Presence = true
+	desks.desks[1] = d
+
+	for _, path := range []string{"/api/desks/1", "/api/desks"} {
+		w := do(h, "GET", path, "")
+		if w.Code != 200 {
+			t.Fatalf("%s: HTTP %d: %s", path, w.Code, w.Body)
+		}
+		var got map[string]any
+		if path == "/api/desks" {
+			var items []map[string]any
+			if err := json.Unmarshal(w.Body.Bytes(), &items); err != nil || len(items) != 2 {
+				t.Fatalf("%s: %s: %v", path, w.Body, err)
+			}
+			got = items[0]
+		} else if err := json.Unmarshal(w.Body.Bytes(), &got); err != nil {
+			t.Fatal(err)
+		}
+		if got["status"] != "empty" || got["presence"] != true ||
+			got["display_status"] != "pending" || got["is_simulated"] != false {
+			t.Fatalf("%s: %s", path, w.Body)
 		}
 	}
 }

@@ -41,3 +41,22 @@ npm run lint
 NFC etiketinden başlatılan kullanıcı doğrulamalı check-in/check-out ve
 30 dakikalık ayrılma uyarıları **henüz uygulanmadı**. Gösterilen çalışma
 oturumları şu anda sensör varlığına bağlı backend oturumlarıdır.
+
+## Masa renkleri ve uygunluk
+
+Backend `status` alanında `empty / occupied / grace` tutar. Liste ve
+detay API'si ayrıca `display_status` döndürür:
+
+- 🟢 `empty`: sensör boş; masa önerilebilir.
+- 🟡 `pending`: sensör kişi algıladı, 30 sn doğrulaması bekleniyor.
+  Kullanıcı girişi yapıldığı anlamına **gelmez**.
+- 🔴 `occupied`: 30 sn varlık doğrulandı.
+- 🟡 `grace`: kişi kısa süreli ayrıldı, masa hâlâ kullanılamaz.
+
+Öğrenci haritası, detay sayfası, öneri sistemi ve yönetici/öğrenci
+sayaçları aynı `display_status` değerini kullanır. Sadece `empty`
+masalar önerilir. `is_simulated` alanı gerçek ESP32 ve simülasyonu
+ayırt etmek için gösterilir. Geçici sensör doğrulaması, kimlik doğrulamalı
+QR check-in değildir.
+
+Geliştirme testleri: `npm test`, `npm run build`, `npm run lint`.

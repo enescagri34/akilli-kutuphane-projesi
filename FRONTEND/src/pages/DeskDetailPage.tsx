@@ -19,12 +19,7 @@ import WaterDropIcon from '@mui/icons-material/WaterDrop'
 import LightModeIcon from '@mui/icons-material/LightMode'
 import { useDesk, useDeskSessions } from '../api/desks'
 import { getScoreParts, getStudyScore, hasMeasurements } from '../utils/score'
-
-const STATUS_CHIP = {
-  empty: { label: 'Boş', color: 'success' },
-  occupied: { label: 'Dolu', color: 'error' },
-  grace: { label: 'Kısa süreli ayrıldı', color: 'warning' },
-} as const
+import { DISPLAY_STATUS_INFO } from '../utils/deskAvailability'
 
 const formatTime = (iso: string | null) =>
   iso ? new Date(iso).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' }) : '—'
@@ -80,7 +75,7 @@ export default function DeskDetailPage() {
       </>
     )
 
-  const chip = STATUS_CHIP[desk.status]
+  const chip = DISPLAY_STATUS_INFO[desk.display_status]
   const parts = getScoreParts(desk)
   const score = hasMeasurements(desk) ? getStudyScore(desk) : null
   const totalMinutes = sessions.reduce((sum, s) => sum + s.duration_minutes, 0)
@@ -91,11 +86,19 @@ export default function DeskDetailPage() {
 
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, mb: 3, flexWrap: 'wrap' }}>
         <Typography variant="h4">Masa {desk.desk_number}</Typography>
-        <Chip label={chip.label} color={chip.color} />
+        <Chip label={chip.label} color={chip.chip} />
+        <Chip label={desk.is_simulated ? 'Simüle masa' : 'Gerçek ESP32'} variant="outlined" size="small" />
         <Typography color="text.secondary" sx={{ ml: 'auto' }}>
           Son veri: {formatTime(desk.last_seen)}
         </Typography>
       </Box>
+
+      {desk.display_status === 'pending' && (
+        <Alert severity="warning" sx={{ mb: 2 }}>
+          Sensör kişi algıladı. Masa henüz boş sayılmaz; yaklaşık 30 saniyelik doluluk doğrulaması bekleniyor.
+          Bu durum kullanıcı hesabıyla giriş yapıldığı anlamına gelmez.
+        </Alert>
+      )}
 
       <Box
         sx={{
