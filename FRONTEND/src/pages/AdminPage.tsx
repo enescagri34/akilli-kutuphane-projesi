@@ -41,13 +41,19 @@ export default function AdminPage() {
         }}
       >
         <StatCard label="Şu an kullanılamayan" value={`%${counts.unavailableRate}`}
-          hint={`${counts.unavailable} / ${counts.total} masa · ${counts.occupied} dolu, ${counts.pending} onay bekliyor, ${counts.grace} ayrıldı`} />
+          hint={`${counts.unavailable} / ${counts.total} masa · ${counts.occupied} dolu, ${counts.pending} onay bekliyor, ${counts.grace} ayrıldı, ${counts.offline} çevrimdışı`} />
         <StatCard label="Bugünkü toplam kullanım" value={`${summary.total_usage_hours} saat`} />
         <StatCard label="En yoğun saat" value={summary.peak_hour} />
         <StatCard label="Ortalama oturum" value={formatDuration(summary.avg_session_minutes)} />
         <StatCard label="En yoğun bölge" value={summary.busiest_zone === '—' ? '—' : `${summary.busiest_zone} Bölgesi`} color="error.main" />
         <StatCard label="En az kullanılan bölge" value={summary.least_busy_zone === '—' ? '—' : `${summary.least_busy_zone} Bölgesi`} color="success.main" />
       </Box>
+
+      <Alert severity="info" sx={{ mb: 2 }}>
+        Bu grafikler sensörlerden otomatik türetilen oturumları içerir: {desks?.filter(d => !d.is_simulated).length ?? 0} gerçek,
+        {' '}{desks?.filter(d => d.is_simulated).length ?? 0} simüle masa.
+        Simülasyon kaynaklı kullanım verileri gerçek öğrenci istatistiği değildir.
+      </Alert>
 
       <Paper sx={{ p: 3, mb: 3 }}>
         <Typography variant="h6">Saatlik doluluk (bugün)</Typography>
