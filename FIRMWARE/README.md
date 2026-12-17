@@ -25,20 +25,19 @@ RGB LED'i senkronize eder. Yeni kütüphane veya `secrets.h` ayarı gerektirmez.
 | Radar (2 sn debounce) | Backend durumu | LED | Anlamı |
 | --- | --- | --- | --- |
 | İnsan algılamıyor | `empty` | 🟢 Yeşil | Masa boş ve kullanıma açık |
-| İnsan algılıyor | `empty` | 🟡 Sarı | Yeni kişi oturdu, backend'in 30 sn doluluk onayı bekleniyor |
-| İnsan algılıyor | `occupied` veya `grace` | 🔴 Kırmızı | Kullanım doğrulandı veya mevcut oturuma geri dönüldü |
-| İnsan algılamıyor | `occupied` veya `grace` | 🟡 Sarı | Masa hâlen kullanımda / geçici ayrılma |
-| Herhangi biri | Bilinmiyor veya 30 sn'den uzun senkronize olmadı | 🟡 Sarı | Bağlantı belirsiz; yanlış boş veya onaylanmış dolu göstermeyi önler |
+| İnsan algılıyor | `display_status=pending` | 🟡 Sarı | Sensör veya kullanıcı check-in onayı bekleniyor |
+| İnsan algılıyor | `display_status=occupied` | 🔴 Kırmızı | Sensör ve kimlikli kullanıcı check-in'i doğrulandı |
+| İnsan algılamıyor | `display_status=grace` veya `pending` | 🟡 Sarı | Masa hâlen kullanımda / geçici ayrılma |
+| Herhangi biri | `display_status=offline` veya 30 sn'den uzun senkronize olmadı | 🟡 Sarı | Bağlantı belirsiz; yanlış boş veya onaylanmış dolu göstermeyi önler |
 
 - ESP32 radarı yaklaşık 2 saniyede doğrular ve yeni kişiyi ilk etapta
   **sarı** gösterir. Backend'de `OCCUPY_CONFIRM=30s` dolunca `occupied`
   olur ve bir sonraki durum okumasında LED **kırmızıya** geçer.
 - Kişi ayrılınca `GRACE_PERIOD=10m` boyunca masa **sarı** kalır;
   mevcut oturum sürerken geri gelirse LED **kırmızı**, süre dolarsa **yeşil** olur.
-- Buradaki sarı **30 saniyelik sensör onayı** anlamına gelir; ayrı bir
-  kullanıcı giriş/check-in işleminin tamamlandığını **kanıtlamaz**.
-  Gerçek uygulama hesabı ile giriş onayı eklenirse backend'de ayrı bir
-  `pending_checkin` durumu ve onay endpoint'i gerekecektir.
+- Sarı renk iki tür beklemeyi gösterir: **30 sn sensör onayı** veya
+  **QR üzerinden kullanıcı check-in onayı**. Kimlikli check-in ayrı API ile
+  yapılır, QR URL'si tek başına kimlik/fiziksel konum kanıtı değildir.
 - ESP32, başarılı her telemetri POST'undan sonra `GET /api/desks/1` yapar.
   Backend yanıtı geçersizse veya ulaşılamazsa son durum kısa süre korunur;
   30 saniye boyunca yeni durum alınamazsa radar boşken **sarı** gösterilir.
@@ -92,8 +91,10 @@ geçersizse sıcaklık/nem alanları atlanır, backend eski ölçümlerini korur
 2. Radar boşken API'de `status: empty` olduğunu doğrulayın: LED **yeşil**.
 3. Radar önüne geçin; yaklaşık 2 saniye sonra LED **sarı** olur.
    API hâlâ `empty` olabilir: bu beklenen geçiş durumudur.
-4. Yaklaşık 30 saniye kesintisiz algılamadan sonra API `occupied` olur;
-   sonraki ESP32 GET isteğinden sonra LED **kırmızı** olmalıdır.
+4. Yaklaşık 30 saniye kesintisiz algılamadan sonra API `status=occupied`
+   olur, ancak `display_status=pending` ve LED **sarı** kalır.
+   QR sayfasında giriş yapıp `Masayı kullanmaya başla` seçin.
+   `display_status=occupied` sonrası LED **kırmızı** olmalıdır.
 5. Radardan uzaklaşın: LED **sarı**; API'de `grace` görmelisiniz.
 6. 10 dakika dolmadan geri dönün: LED **kırmızı**, API'de `occupied`.
    Aynı çalışma oturumu sürer.
