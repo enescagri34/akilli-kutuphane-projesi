@@ -99,8 +99,9 @@ export default function DeskDetailPage() {
 
       {desk.display_status === 'pending' && (
         <Alert severity="warning" sx={{ mb: 2 }}>
-          Sensör kişi algıladı. Masa henüz boş sayılmaz; yaklaşık 30 saniyelik doluluk doğrulaması bekleniyor.
-          Bu durum kullanıcı hesabıyla giriş yapıldığı anlamına gelmez.
+          {desk.status === 'occupied'
+            ? 'Sensör doluluğu doğrulandı; kırmızıya geçmek için QR üzerinden kullanıcı check-in işlemi bekleniyor.'
+            : 'Sensör kişi algıladı. Yaklaşık 30 saniyelik fiziksel doluluk doğrulaması bekleniyor.'}
         </Alert>
       )}
 
